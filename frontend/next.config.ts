@@ -49,6 +49,7 @@ const demo = !!process.env.VERCEL && !process.env.NEXT_PUBLIC_API_URL;
 const API_ORIGINS = demo ? [] : apiOriginsForCsp();
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: __dirname,
   output: process.env.VERCEL ? undefined : "standalone",
   env: {
     NEXT_PUBLIC_DEMO: demo ? "true" : "false",

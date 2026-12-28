@@ -117,8 +117,8 @@ export default function LandingPage() {
         </div>
         <section className="hero-card console-frame" aria-labelledby="hero-title">
           <span className="frame-tr" aria-hidden="true" /><span className="frame-bl" aria-hidden="true" />
-          <p className="draft-eyebrow"><span className="draft-dot" aria-hidden="true" /> WORKFLOW AUTOMATION</p>
-          <h1 id="hero-title">Give Sandtable a task.{" "}<em className="hero-title-tail">Follow it through to the result.</em></h1>
+          <p className="draft-eyebrow"><span className="draft-dot" aria-hidden="true" /> {demo ? "WORKFLOW DEMO" : "YOU DESCRIBE · SANDTABLE DOES THE WORK"}</p>
+          <h1 id="hero-title">{demo ? "One task, step by step." : "Give Sandtable a task."}{" "}<em className="hero-title-tail">{demo ? "See the workflow in action." : "Follow it through to the result."}</em></h1>
           <p className="hero-support">{demo ? "See how Sandtable combines two job feeds into one tracker, then try scheduling a daily run across time zones." : HERO_SUPPORT}</p>
           <div className="hero-actions">
             <Link href={demo ? "/demo" : HERO_ACTION.href} className="btn btn-primary">{demo ? "Try the scheduler" : HERO_ACTION.label} <ArrowUpRight size={17} aria-hidden="true" /></Link>
