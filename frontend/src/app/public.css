@@ -1,0 +1,31 @@
+.home-chrome .recorded-example { pointer-events: auto; min-width: 0; }
+.recorded-control { width: 36px; height: 36px; }
+.recorded-tracker-head, .recorded-roles li { flex-wrap: wrap; overflow-wrap: anywhere; }
+.recorded-control:focus-visible, .scheduler :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.scheduler { max-width: 1040px; margin: auto; padding: clamp(32px,7vw,88px) 5vw; }
+.scheduler h1 { margin: 12px 0; font: 500 clamp(36px,5vw,62px)/1.1 var(--font-serif); letter-spacing: -.04em; }
+.scheduler p { max-width: 62ch; color: var(--text-secondary); line-height: 1.6; }
+.schedule-grid { display: grid; gap: clamp(24px,4vw,52px); grid-template-columns: minmax(0,2fr) minmax(0,3fr); margin-top: 32px; }
+.schedule-inputs { display: grid; align-content: start; gap: 20px; }
+.schedule-inputs label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.schedule-inputs .input { width: 100%; min-width: 0; min-height: 44px; background: var(--bg-input); color: var(--text-primary); }
+.schedule-output { border: 1px solid var(--border-primary); padding: clamp(14px,2vw,24px); border-radius: 16px; background: var(--bg-card); }
+.schedule-output table { width: 100%; text-align: left; font: 500 clamp(12px,1.5vw,14px)/1.5 var(--font-mono); }
+.schedule-output th { color: var(--text-secondary); font-family: var(--font-sans); }
+.schedule-output td, .schedule-output th { border-bottom: 1px solid var(--border-primary); padding-block: 10px; }
+.schedule-output :is(td,th):last-child { color: var(--accent); text-align: right; }
+.schedule-output .btn { margin-top: 20px; gap: 10px; }
+.schedule-grid p { font-size: 14px; }
+@media (max-width: 760px) {
+  .schedule-grid { grid-template-columns: minmax(0,1fr); }
+  .draft-stage { --sky: 38px; }
+  .recorded-example { width: 100%; }
+  .hero-card h1 { font-size: clamp(32px,9vw,46px); }
+  .hero-support { font-size: 16px; }
+}
+@media (max-width: 390px) {
+  .navbar-public { gap: 5px !important; padding-inline: 10px !important; }
+  .navbar-public a[aria-label="Sandtable Home"] > div { gap: 5px !important; }
+  .navbar-public .gradient-text { font-size: 13px !important; }
+  .navbar-public > button { padding: 7px !important; }
+}

@@ -30,7 +30,10 @@ class PolicyTests(unittest.TestCase):
         for origin in ("https://worker.invalid", "http://worker:8082", "http://[::1]:8000"):
             self.assertTrue(trusted_worker(origin, " " + origin + " "))
             self.assertFalse(trusted_worker(origin, ""))
-        for bad in ("", "worker", "https://worker:bad", "https://worker/prefix",
+        api = "https://worker.invalid/api/v1"
+        self.assertTrue(trusted_worker(api, api))
+        self.assertFalse(trusted_worker(api, "https://worker.invalid"))
+        for bad in (api + "/other", "", "worker", "https://worker:bad", "https://worker/prefix",
                     "https://worker?debug", "https://user@worker", "https://worker#part"):
             self.assertFalse(trusted_worker(bad, bad))
 

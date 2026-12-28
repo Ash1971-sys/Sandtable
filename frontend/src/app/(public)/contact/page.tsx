@@ -4,6 +4,7 @@ import { useState, FormEvent, useEffect } from "react";
 import PublicNavbar from "@/components/PublicNavbar";
 import SheetHeader from "@/components/SheetHeader";
 
+const demo = process.env.NEXT_PUBLIC_DEMO === "true";
 const TEAM_EMAIL = "godumang35@gmail.com";
 
 export default function ContactPage() {
@@ -15,6 +16,7 @@ export default function ContactPage() {
   const [smtpReady, setSmtpReady] = useState<boolean | null>(null);
 
   useEffect(() => {
+    if (demo) return;
     fetch("/api/contact")
       .then((r) => r.json())
       .then((d) => setSmtpReady(Boolean(d.smtp_configured)))
@@ -92,15 +94,9 @@ export default function ContactPage() {
 
           <div data-scroll-reveal className="glass-panel glass-lift p-6 md:p-10 border-t-4 border-[var(--accent-purple)] animate-fade-in-up" style={{ animationDelay: "80ms" }}>
             <h2 className="text-xl md:text-2xl font-bold mb-6">Send a Message</h2>
-            {smtpReady === false && (
-              <div style={{ padding: 12, marginBottom: 16, background: "var(--warning-subtle, rgba(245,158,11,0.12))", color: "var(--text-secondary)", borderRadius: 12, fontSize: 13, lineHeight: 1.5 }}>
-                Mail is not sending yet because <code>CONTACT_SMTP_PASSWORD</code> is empty.
-                Open the project-root <code>.env</code> (same folder as README), create a Gmail App Password at{" "}
-                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>myaccount.google.com/apppasswords</a>
-                {" "}(2-Step Verification on), paste it as <code>CONTACT_SMTP_PASSWORD=xxxx xxxx xxxx xxxx</code>, save, then send again. No restart needed.
-              </div>
-            )}
-            {status === "success" ? (
+            {demo ? (
+              <a href={`mailto:${TEAM_EMAIL}`} className="btn btn-primary">Open email app</a>
+            ) : status === "success" ? (
               <div className="animate-fade-in" style={{ padding: 32, textAlign: "center", background: "var(--success-subtle)", borderRadius: 16 }}>
                 <h3 style={{ fontSize: 20, color: "var(--success)", marginBottom: 8 }}>Message emailed</h3>
                 <p style={{ color: "var(--text-secondary)" }}>{info}</p>
@@ -108,6 +104,7 @@ export default function ContactPage() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+                {smtpReady === false && <p>Direct delivery is offline. You can save your message here or email the team above.</p>}
                 {status === "error" && (
                   <div style={{ padding: 12, background: "var(--error-subtle)", color: "var(--error)", borderRadius: 12 }}>{info}</div>
                 )}

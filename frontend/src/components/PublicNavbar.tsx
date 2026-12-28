@@ -13,6 +13,8 @@ export function dispatchThemeEvent(resolved: "light" | "dark") {
 }
 import { usePathname } from "next/navigation";
 
+const demo = process.env.NEXT_PUBLIC_DEMO === "true";
+
 export default function PublicNavbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [lampMode, setLampMode] = useState<"light" | "dark">("dark");
@@ -74,6 +76,7 @@ export default function PublicNavbar() {
   useEffect(() => {
     const titles: Record<string, string> = {
       "/": "Home · Sandtable",
+      "/demo": "Scheduler demo · Sandtable",
       "/about": "About · Sandtable",
       "/features": "Features · Sandtable",
       "/integrations": "Integrations · Sandtable",
@@ -181,8 +184,14 @@ export default function PublicNavbar() {
         </nav>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-          <Link href="/login" className="btn btn-primary whitespace-nowrap">Sign in →</Link>
-          <Link href="/get-started" className="btn btn-secondary whitespace-nowrap public-nav-started hide-sm">Get Started</Link>
+          {demo ? (
+            <Link href={pathname === "/demo" ? "/" : "/demo"} className="btn btn-primary whitespace-nowrap">
+              {pathname === "/demo" ? "Home" : "Try demo"}
+            </Link>
+          ) : <>
+            <Link href="/login" className="btn btn-primary whitespace-nowrap">Sign in</Link>
+            <Link href="/get-started" className="btn btn-secondary whitespace-nowrap public-nav-started hide-sm">Get started</Link>
+          </>}
           <button
             type="button"
             ref={menuButton}
@@ -228,8 +237,10 @@ export default function PublicNavbar() {
               </Link>
             ))}
             <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 16 }}>
+              {demo ? <Link href="/demo" onClick={() => setIsMobileMenuOpen(false)} className="btn btn-primary">Try the scheduler</Link> : <>
               <Link href="/login" className="btn btn-primary" style={{ justifyContent: "center" }}>Sign In</Link>
               <Link href="/get-started" className="btn btn-secondary" style={{ justifyContent: "center" }}>Get Started for Free</Link>
+              </>}
             </div>
           </nav>
         </div>

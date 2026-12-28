@@ -24,6 +24,7 @@ const DEFAULT_POSTS = [
 ];
 
 export async function GET() {
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return NextResponse.json(DEFAULT_POSTS);
   try {
     const res = await fetch(`${API}/blogs`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!res.ok) return NextResponse.json({ error: "Posts temporarily unavailable" }, { status: 503 });
@@ -33,6 +34,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return NextResponse.json({ error: "Publishing requires a connected workspace." }, { status: 503 });
   const auth = request.headers.get("authorization") || "";
   if (!auth.toLowerCase().startsWith("bearer ")) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   try {

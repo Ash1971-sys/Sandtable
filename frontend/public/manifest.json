@@ -1,13 +1,16 @@
 {
-  "name": "Sandtable — The Drafting Works",
+  "name": "Sandtable",
   "short_name": "Sandtable",
-  "description": "Plans printed in blue. Built exactly as drawn.",
-  "start_url": "/dashboard",
+  "description": "Plan workflows, connect tools and review each run.",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#04060b",
   "theme_color": "#3e6bff",
   "icons": [
-    { "src": "/icon.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
   ]
 }
