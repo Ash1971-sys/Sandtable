@@ -3,6 +3,7 @@ import { Space_Grotesk, Fraunces, JetBrains_Mono } from "next/font/google";
 import { AppProviders } from "@/components/AppProviders";
 import "./globals.css";
 import "./drafting.css";
+import "./public.css";
 
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
@@ -23,7 +24,8 @@ export const viewport: Viewport = {
 // The public site URL is deploy-specific; set NEXT_PUBLIC_SITE_URL at build
 // time. It must never fall back to a placeholder domain — a leftover
 // hackathon URL here used to leak into every og:url tag.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
 
 export const metadata: Metadata = {
   title: {

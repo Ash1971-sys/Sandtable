@@ -5,8 +5,9 @@ const TO = process.env.CONTACT_TO_EMAIL || "godumang35@gmail.com";
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export async function GET() {
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return NextResponse.json({ smtp_configured: false, to: TO });
   try {
-    const backend = await fetch(`${API}/contact/status`, { cache: "no-store" });
+    const backend = await fetch(`${API}/contact/status`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
     const data = await backend.json().catch(() => ({}));
     if (!backend.ok) {
       return NextResponse.json({ smtp_configured: false, to: TO, setup: data.setup || "" });
@@ -23,6 +24,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return NextResponse.json({ error: "Please email the team directly.", saved: false }, { status: 503 });
   try {
     const body = await readBoundedJson(request);
     const backend = await fetch(`${API}/contact`, {

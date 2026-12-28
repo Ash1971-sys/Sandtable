@@ -19,6 +19,7 @@ real chain end to end:
 Runnable: pytest backend/tests/test_phase24_nats_restart_replay.py -q
 """
 import json
+import shutil
 import subprocess
 import uuid
 
@@ -45,6 +46,8 @@ def _pg_up() -> bool:
 
 @pytest.fixture
 def broker():
+    if shutil.which("docker") is None:
+        pytest.skip("Broker restart drill requires the Docker CLI")
     # Use the installed image but never restart the application's broker.
     # Prefer the running stack's image; fall back to the upstream
     # nats:2.10-alpine so CI (no compose stack, daemon-provided pull)

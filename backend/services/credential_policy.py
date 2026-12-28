@@ -9,7 +9,7 @@ async def startup_status(probe, env):
 
 
 def trusted_worker(endpoint, configured):
-    """Require exact configured origins, never ambient proxy destinations."""
+    """Require an exact configured origin or the API mount used by FastAPI."""
     if not isinstance(endpoint, str) or endpoint not in {s.strip() for s in configured.split(",")}:
         return False
     if any(ord(c) <= 32 or ord(c) == 127 or c in "\\?#%@" for c in endpoint):
@@ -18,6 +18,7 @@ def trusted_worker(endpoint, configured):
         url = urlsplit(endpoint)
         return bool(url.scheme in ("http", "https") and url.hostname
                     and url.port != 0 and not url.netloc.endswith(":")
-                    and not url.path and not url.username and not url.password)
+                    and url.path in ("", "/api/v1")
+                    and not url.username and not url.password)
     except ValueError:
         return False

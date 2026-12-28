@@ -14,6 +14,7 @@ import { readThemePref, resolveTheme } from "@/lib/theme";
 const CyanotypeScene = dynamic(() => import("@/components/CyanotypeScene"), {
   ssr: false, loading: () => <div className="scene-fallback" />,
 });
+const demo = process.env.NEXT_PUBLIC_DEMO === "true";
 const modules = [
   { label: "Board", href: "/dashboard", icon: Grid2X2 },
   { label: "Stamps", href: "/dashboard/integrations", icon: Stamp },
@@ -116,11 +117,11 @@ export default function LandingPage() {
         </div>
         <section className="hero-card console-frame" aria-labelledby="hero-title">
           <span className="frame-tr" aria-hidden="true" /><span className="frame-bl" aria-hidden="true" />
-          <p className="draft-eyebrow"><span className="draft-dot" aria-hidden="true" /> YOU DESCRIBE · SANDTABLE DOES THE WORK</p>
+          <p className="draft-eyebrow"><span className="draft-dot" aria-hidden="true" /> WORKFLOW AUTOMATION</p>
           <h1 id="hero-title">Give Sandtable a task.{" "}<em className="hero-title-tail">Follow it through to the result.</em></h1>
-          <p className="hero-support">{HERO_SUPPORT}</p>
+          <p className="hero-support">{demo ? "See how Sandtable combines two job feeds into one tracker, then try scheduling a daily run across time zones." : HERO_SUPPORT}</p>
           <div className="hero-actions">
-            <Link href={HERO_ACTION.href} className="btn btn-primary">{HERO_ACTION.label} <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <Link href={demo ? "/demo" : HERO_ACTION.href} className="btn btn-primary">{demo ? "Try the scheduler" : HERO_ACTION.label} <ArrowUpRight size={17} aria-hidden="true" /></Link>
           </div>
         </section>
         {/* Phase 9 §9.5: what a run looks like, replayed from a real one — right after the action. */}
@@ -143,7 +144,7 @@ export default function LandingPage() {
         </details>
         <LoomVitals />
         {sceneStatus !== "ready" && <div className="scene-notice" role="status">
-          <p>{sceneStatus === "loading" ? "Preparing your 3D world…" : "Showing the still illustration. Your workspace is ready to use."}</p>
+          <p>{sceneStatus === "loading" ? "Preparing your 3D world…" : "Showing the still illustration."}</p>
           {sceneStatus === "fallback" && <button type="button" className="btn btn-secondary" onClick={retryScene}>Retry 3D scene</button>}
         </div>}
         <div className="scene-controls" role="group" aria-label="Scene animation controls">
@@ -151,9 +152,9 @@ export default function LandingPage() {
           {[.5, 1, 2].map(speed => <button type="button" disabled={sceneStatus !== "ready"} key={speed} aria-pressed={tempo === speed} onClick={() => { lastTempo.current = speed; setTempo(speed); }}>{speed.toFixed(1)}×</button>)}
         </div>
         {/* Icons only, each still named for a screen reader: four more labels here were text the headline had to compete with. */}
-        <nav className="module-dock" aria-label="Workspace modules">
+        {!demo && <nav className="module-dock" aria-label="Workspace modules">
           {modules.map(({ label, href, icon: Icon }) => <Link href={href} key={href} aria-label={label} title={label}><Icon size={16} /></Link>)}
-        </nav>
+        </nav>}
       </footer>
     </div>
   </div>;

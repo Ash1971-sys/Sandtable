@@ -45,17 +45,26 @@ function apiOriginsForCsp(): string[] {
     return ["http://localhost:8000", "http://127.0.0.1:8000"];
   }
 }
-const API_ORIGINS = apiOriginsForCsp();
+const demo = !!process.env.VERCEL && !process.env.NEXT_PUBLIC_API_URL;
+const API_ORIGINS = demo ? [] : apiOriginsForCsp();
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  output: process.env.VERCEL ? undefined : "standalone",
+  env: {
+    NEXT_PUBLIC_DEMO: demo ? "true" : "false",
+    ...(demo ? { NEXT_PUBLIC_API_URL: "/api/v1" } : {}),
+  },
+  async redirects() {
+    if (!demo) return [];
+    return ["/dashboard/:path*", "/workflow/:path*", "/admin/:path*", "/get-started", "/signup", "/login"]
+      .map(source => ({ source, destination: "/demo", permanent: false }));
+  },
   compress: true,
   devIndicators: false,
   // Don't advertise the framework version (audit: x-powered-by leak)
   poweredByHeader: false,
   experimental: {
     optimizePackageImports: ["lucide-react", "radash", "@xyflow/react"],
-    optimizeCss: true,
   },
   async headers() {
     return [
@@ -112,20 +121,6 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
-  },
-  webpack: (config, { dev, isServer }) => {
-    // Forcefully disable core-js polyfills that Next.js aggressively injects
-    if (!dev && !isServer) {
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        "core-js": false,
-        "@swc/helpers": false,
-        "next/dist/client/polyfills": false,
-        "next/dist/build/polyfills/polyfill-nomodule": false,
-        "next/dist/build/polyfills/polyfills": false,
-      };
-    }
-    return config;
   },
 };
 

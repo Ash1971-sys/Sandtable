@@ -467,6 +467,9 @@ class WebAgent:
                     # Re-observe and revalidate the exact action that requested approval.
                     decision, pending_decision = pending_decision, None
                 if managed_session.controller_epoch != snapshot["controller_epoch"]:
+                    steps.append({"step": step_num, "url": snapshot["url"],
+                                  "action": "decision discarded", "executed": False,
+                                  "error": "Browser control changed during planning."})
                     history.append("Control changed while choosing an action. Observe the current page again.")
                     continue
                 try:

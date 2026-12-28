@@ -1,6 +1,9 @@
 import PublicNavbar from "@/components/PublicNavbar";
 import Link from "next/link";
 
+const demo = process.env.NEXT_PUBLIC_DEMO === "true";
+const builder = demo ? "/docs" : "/dashboard/integrations/create";
+
 export const metadata = { title: "Integrations" };
 
 const BUILD_PATHS = [
@@ -29,8 +32,8 @@ export default function PublicIntegrationsPage() {
               Sandtable can build a connector from an API contract, documentation, or a clear description. It validates the tools before a workflow can use them, and asks you before sensitive actions.
             </p>
             <div className="integration-hero-actions">
-              <Link href="/get-started" className="btn btn-primary btn-lg">Open workspace <span aria-hidden="true">↗</span></Link>
-              <Link href="/dashboard/integrations/create" className="btn btn-secondary btn-lg">Build a connector</Link>
+              <Link href={demo ? "/demo" : "/get-started"} className="btn btn-primary btn-lg">{demo ? "Try the scheduler" : "Open workspace"} <span aria-hidden="true">↗</span></Link>
+              <Link href={builder} className="btn btn-secondary btn-lg">{demo ? "Read the docs" : "Build a connector"}</Link>
             </div>
             <p className="integration-note">Examples below are build paths, not pre-connected accounts.</p>
           </div>
@@ -51,11 +54,11 @@ export default function PublicIntegrationsPage() {
         <section className="integration-examples" data-scroll-reveal>
           <div className="integration-section-head">
             <div><p className="eyebrow">Choose an entry point</p><h2>Different systems. One careful path.</h2></div>
-            <Link href="/dashboard/integrations/create" className="integration-text-link">Open connector builder <span aria-hidden="true">→</span></Link>
+            <Link href={builder} className="integration-text-link">{demo ? "Explore the docs" : "Open connector builder"} <span aria-hidden="true">→</span></Link>
           </div>
           <div className="integration-method-grid">
             {EXAMPLES.map((example) => (
-              <Link className="integration-method-card glass-panel" href="/dashboard/integrations/create" key={example.name}>
+              <Link className="integration-method-card glass-panel" href={builder} key={example.name}>
                 <div className="integration-method-top"><span className="integration-method-icon">{example.icon}</span><span className="integration-method-tag">{example.tags}</span></div>
                 <h3>{example.name}</h3><p>{example.description}</p>
                 <span className="integration-method-action">Build for a workflow <span aria-hidden="true">↗</span></span>
