@@ -468,7 +468,7 @@ class WebAgent:
                     decision, pending_decision = pending_decision, None
                 if managed_session.controller_epoch != snapshot["controller_epoch"]:
                     steps.append({"step": step_num, "url": snapshot["url"],
-                                  "action": "decision discarded", "executed": False,
+                                  "action": "decision discarded", "executed": False, "decision_only": True,
                                   "error": "Browser control changed during planning."})
                     history.append("Control changed while choosing an action. Observe the current page again.")
                     continue
@@ -545,7 +545,8 @@ class WebAgent:
                     # A purely observational task (no writes, all reads ok) can
                     # complete without a click; a task whose executed steps all
                     # errored cannot claim success.
-                    attempted_steps = [st for st in steps if "executed" in st]
+                    attempted_steps = [st for st in steps
+                                       if "executed" in st and not st.get("decision_only")]
                     if success and attempted_steps and \
                             all(st.get("error") for st in attempted_steps):
                         success = False
