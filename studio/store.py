@@ -11,7 +11,8 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-CLOUD = bool(os.getenv("BLOB_READ_WRITE_TOKEN"))
+DSN = os.getenv("STUDIO_DATABASE_URL")
+CLOUD = not DSN and bool(os.getenv("BLOB_READ_WRITE_TOKEN"))
 DB = os.getenv("STUDIO_DB", str(Path.home() / ".sandtable-studio.sqlite"))
 SECRET = os.getenv("STUDIO_SESSION_SECRET") or ("" if os.getenv("VERCEL") else secrets.token_hex(32))
 LIMIT = 12
@@ -29,7 +30,29 @@ def db():
     return c
 
 
+def pg():
+    import psycopg
+    return psycopg.connect(DSN, connect_timeout=6)
+
+
+def delete(key):
+    if DSN:
+        with pg() as c:
+            c.execute("DELETE FROM studio_records WHERE key=%s", (key,))
+    elif CLOUD:
+        from vercel.blob import sync
+        if key in keys(key):
+            sync.delete_blob("studio/" + key)
+    else:
+        with db() as c:
+            c.execute("DELETE FROM records WHERE key=?", (key,))
+
+
 def get(key):
+    if DSN:
+        with pg() as c:
+            row = c.execute("SELECT body FROM studio_records WHERE key=%s", (key,)).fetchone()
+            return json.loads(row[0]) if row else None
     if CLOUD:
         from vercel.blob import BlobNotFoundError, sync
         try:
@@ -46,6 +69,9 @@ def get(key):
 
 
 def keys(prefix):
+    if DSN:
+        with pg() as c:
+            return [r[0] for r in c.execute("SELECT key FROM studio_records WHERE starts_with(key,%s)", (prefix,))]
     if CLOUD:
         from vercel.blob import sync
         return [b.pathname[7:] for b in sync.query_blobs(prefix="studio/" + prefix)]
@@ -57,6 +83,11 @@ def write(key, value, replace=False):
     raw = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
     if len(raw) > 900_000:
         raise HTTPException(413, "Workspace is full. Export and remove older runs.")
+    if DSN:
+        conflict = "UPDATE SET body=excluded.body" if replace else "NOTHING"
+        with pg() as c:
+            return c.execute("INSERT INTO studio_records VALUES(%s,%s) ON CONFLICT(key) DO "+conflict,
+                             (key,raw)).rowcount == 1
     if CLOUD:
         from vercel.blob import BlobError, sync
         try:
@@ -105,9 +136,15 @@ def signature(text):
 def current(req, required=True):
     token = req.cookies.get("st_session", "")
     try:
-        name, expires, sig = token.split(".")
-        if int(expires) > time.time() and hmac.compare_digest(signature(name + "." + expires), sig):
-            return name
+        payload, sig = token.rsplit(".", 1)
+        parts = payload.split(".")
+        if len(parts) == 2:
+            parts.append("1")  # Sessions issued before Studio 3.
+        name, expires, version = parts
+        if int(expires) > time.time() and hmac.compare_digest(signature(payload), sig):
+            record = get("users/" + digest(name))
+            if record and not record.get("deleted") and version == record.get("version","1"):
+                return name
     except (TypeError, ValueError):
         pass
     if required:
@@ -117,6 +154,8 @@ def current(req, required=True):
 def login(req, response, name, password, register):
     uid = digest(name)
     account = get("users/" + uid)
+    if (register and name.startswith("oidc-")) or (account and (account.get("deleted") or account.get("google"))):
+        raise HTTPException(403, "This username is unavailable.")
     if register:
         if account:
             raise HTTPException(409, "Choose another username.")
@@ -134,7 +173,11 @@ def login(req, response, name, password, register):
         if not account or not hmac.compare_digest(candidate, account["verifier"]):
             reserve(bucket, 8)
             raise HTTPException(401, "Check your username and passphrase.")
-    payload = name + "." + str(int(time.time()) + 7*86400)
+    return issue(response, name, account)
+
+
+def issue(response, name, account):
+    payload = name + "." + str(int(time.time()) + 7*86400) + "." + account.get("version","1")
     response.set_cookie("st_session", payload+"."+signature(payload), httponly=True,
                         samesite="strict", secure=bool(os.getenv("VERCEL")), max_age=7*86400)
     return {"name": name}

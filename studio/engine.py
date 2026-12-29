@@ -194,7 +194,7 @@ def run(tool, goal, data="", rows=None, history="", provider="Auto", image=None,
         if field and field not in rows[0]:
             raise HTTPException(422, "That column was not found. Check the header.")
         rows = unique(rows, field)
-        result = f"Kept {len(rows)} of {count} rows. Removed {count-len(rows)} blank or duplicate rows."
+        result = f"Kept {len(rows)} of {count} rows. Removed {count-len(rows)} blank or duplicate {'row' if count-len(rows)==1 else 'rows'}."
         step("Trimmed cells and removed duplicates")
     elif tool=="chat":
         context = history + "\n" + data + ("\n"+json.dumps(rows,ensure_ascii=False)[:16000] if rows else "")

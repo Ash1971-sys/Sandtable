@@ -2,7 +2,9 @@
 from pathlib import Path
 import hmac
 import os
-import uuid
+from fastapi.exceptions import RequestValidationError
+import accounts
+import worker
 
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
@@ -16,6 +18,15 @@ import store
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(builder.router)
+app.include_router(accounts.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(req: Request, error: RequestValidationError):
+    return JSONResponse({"detail": "Check the fields and try again. Passphrases need 12 to 128 characters."
+                         if req.url.path in ("/api/login", "/api/account/reset")
+                         else "Check the required fields and their lengths."}, 422)
+
 ROOT = Path(__file__).parent
 PUBLIC = {"jobs", "github", "research"}
 
@@ -48,12 +59,12 @@ async def security(req: Request, call_next):
 @app.get("/health")
 @app.get("/api/v1/health")
 def health():
-    return {"status":"healthy","version":"studio","storage":"private" if store.CLOUD else "local"}
+    return {"status":"healthy","version":"3.0","storage":"postgres" if store.DSN else "private" if store.CLOUD else "local"}
 
 
 @app.get("/api/session")
 def session(req:Request):
-    return {"name":store.current(req,False),"providers":engine.providers(),"limit":store.LIMIT,
+    return {"name":store.current(req,False),"google":accounts.GOOGLE,"providers":engine.providers(),"limit":store.LIMIT,
             "used":len(store.keys(store.quota())),"day":str(store.now().date())}
 
 
@@ -88,7 +99,7 @@ def save(req:Request, state:dict):
     if state.get("owner") != name:
         raise HTTPException(409, "Account changed. Reload before saving.")
     uid=store.digest(name)
-    selected={k:state[k] for k in ("runs","templates","memory","profile","connectors") if k in state}
+    selected={k:state[k] for k in ("runs","templates","memory","profile","connectors","guide","folders","board","resume") if k in state}
     store.write("work/"+uid,selected,True)
     return {"ok":True}
 
@@ -116,23 +127,9 @@ def daily(req:Request):
     secret=os.getenv("CRON_SECRET")
     if not secret or not hmac.compare_digest(req.headers.get("authorization",""),"Bearer "+secret):
         raise HTTPException(401,"Scheduled service only.")
-    count=0
-    if store.CLOUD and os.getenv("VERCEL_ENV")!="production":
+    if (store.CLOUD or store.DSN) and os.getenv("VERCEL_ENV")!="production":
         raise HTTPException(403,"Production only.")
-    for key in store.keys("schedules/"):
-        jobs=store.get(key)
-        if not jobs: continue
-        uid=key.split("/")[-1]
-        job=jobs[0]
-        if not store.write(f"claims/{store.now().date()}/{uid}",True): continue
-        try:
-            result=engine.run(job["tool"], job["goal"])
-        except Exception:
-            result={"text":"Data source unavailable. Retry from the workspace.","rows":[],"steps":[],"tool":job["tool"]}
-        result.update(goal=job["goal"],at=store.now().isoformat(),id=uuid.uuid4().hex)
-        store.write("latest/"+uid,result,True)
-        count+=1
-    return {"processed":count}
+    return {"processed":worker.drain()}
 
 
 @app.post("/api/run")
@@ -179,12 +176,12 @@ def download(kind:str, report:Report):
 
 @app.get("/{page:path}")
 def shell(page:str):
-    if page in ("studio.js","stack.js","studio.css","icon.svg","landscape.svg"):
+    if page in ("studio.js","stack.js","studio.css","desk.js","planner.js","v3.css","icon.svg","landscape.svg"):
         return FileResponse(ROOT/page)
     if page=="favicon.ico":
         return FileResponse(ROOT/"icon.svg",media_type="image/svg+xml")
     if page.strip("/") in ("","dashboard","mcp-builder","builder","chat","demo","planner","login","signup","workflows","integrations","files",
-                            "activity","schedules","settings","agents","usage","docs","about","features","faq","get-started"):
+                            "activity","schedules","settings","agents","usage","docs","about","features","faq","get-started","quickstart"):
         return FileResponse(ROOT/"index.html")
     raise HTTPException(404)
 

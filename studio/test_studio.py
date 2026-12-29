@@ -11,6 +11,7 @@ import store
 @pytest.fixture(autouse=True)
 def local(monkeypatch, tmp_path):
     monkeypatch.setattr(store, "CLOUD", False)
+    monkeypatch.setattr(store, "DSN", None)
     monkeypatch.setattr(store, "DB", str(tmp_path / "studio.sqlite"))
     monkeypatch.delenv("VERCEL", raising=False)
     monkeypatch.setattr(store, "SECRET", "temporary-local-test")
@@ -118,3 +119,44 @@ def test_builder_english_and_limits(monkeypatch):
     r=c.post("/api/builder/test",json={"source":"jobs","query":"design"})
     assert r.json()["answer"].startswith("I found") and "ACME" in r.json()["answer"]
     assert not store.keys(store.quota())
+
+
+def test_recovery_deletion():
+    a, b = TestClient(app), TestClient(app)
+    auth = {"name":"sample","password":"unique test passphrase"}
+    assert a.post("/api/login",json=dict(auth,signup=True)).is_success
+    assert a.post("/api/workspace",json={"owner":"sample","guide":[1]}).is_success
+    code = a.post("/api/account/kit",json=auth).json()["code"]
+    reset = dict(auth, password="another long passphrase",code=code)
+    assert b.post("/api/account/reset", json=reset).is_success
+    assert not b.post("/api/account/reset", json=reset).is_success
+    assert a.get("/api/workspace").status_code == 401
+    assert not b.post("/api/login",json=auth).is_success
+    assert b.post("/api/login",json=reset).is_success
+    assert not b.post("/api/account/delete",json=auth).is_success
+    assert b.post("/api/account/delete",json=reset).is_success
+    assert b.get("/api/workspace").status_code == 401
+    assert not store.keys("work/")
+    assert not b.post("/api/login",json=dict(auth,signup=True)).is_success
+
+
+def test_retries(monkeypatch):
+    import worker
+    attempts = []
+    def run(*args):
+        attempts.append(1)
+        if len(attempts)<3:
+            raise TimeoutError
+        return {"text":"ok"}
+    monkeypatch.setattr(engine,"run",run)
+    store.write("schedules/sample",[{"tool":"jobs","goal":"remote"}])
+    assert worker.drain() == 1 and worker.drain() == 0
+    assert store.get("latest/sample")["job"]["attempt"] == 3
+
+
+def test_errors():
+    c=TestClient(app)
+    assert "test-secret" not in c.post("/api/login",json={"password":"test-secret"}).text
+    assert c.get("/api/google/callback?code=x&state=y",follow_redirects=False).headers["location"]=="/login?failed=1"
+    for path in ("about","docs","quickstart","planner.js","desk.js","v3.css"):
+        assert c.get("/"+path).status_code == 200

@@ -42,16 +42,16 @@ const tools={
   chat:['AI chat','spark','gold','Ask a question, draft a report or analyze a file.','Describe a task or attach a document…']
 };
 const formats=['xlsx','pdf','docx','pptx','csv','json'];
-const navs=[['home','Home','home'],['chat','AI chat','chat'],['agents','Tools','agents'],['workflows','Workflows','workflows'],['mcp-builder','MCP builder','plug'],['schedules','Schedules','calendar'],['activity','Activity','clock'],['files','Files','folder'],['integrations','Integrations','layers'],['settings','Settings','sliders']];
+const navs=[['home','Home','home'],['chat','AI chat','chat'],['agents','Tools','agents'],['workflows','Workflows','workflows'],['mcp-builder','MCP builder','plug'],['schedules','Schedules','calendar'],['activity','Activity','clock'],['files','Files','folder'],['integrations','Integrations','layers'],['settings','Settings','sliders'],['quickstart','Quickstart','play'],['docs','Documentation','file'],['about','About us','help']];
 const def=()=>({runs:[],templates:[],profile:'',memory:''});
 const localKey='sandtable.studio.guest.v2';
 const readGuest=()=>{try{return JSON.parse(localStorage.getItem(localKey))||def()}catch{return def()}};
 let state=readGuest(),account={name:null,providers:[],used:0,limit:12},jobs=[],latest=null;
-let tool='chat',provider='Auto',goal='',file=null,field='',page='home',active=null,chain=[],drag=null;
+let tool='chat',provider='Auto',goal='',file=null,field='',page='home',active=null;
 let busy=null,notice='',syncing=Promise.resolve(),sessionReady=false,toastTimer;
 const modal=$('#modal'),main=$('#main');
 function toast(t){clearTimeout(toastTimer);$('#toast').textContent=t;toastTimer=setTimeout(()=>$('#toast').textContent='',4500)}
-function show(title,markup){modal.innerHTML=`<div class="spread"><h2 id="dialogTitle">${esc(title)}</h2>${square('close','close','Close')}</div>${markup}`;if(!modal.open)modal.showModal()}
+function show(title,markup){Desk.closeMenu();modal.innerHTML=`<div class="spread"><h2 id="dialogTitle">${esc(title)}</h2>${square('close','close','Close')}</div>${markup}`;Desk.enhance(modal);if(!modal.open)modal.showModal()}
 function button(action,text,ico='',cls='secondary',value=''){return `<button type="button" class="${cls}" data-do="${action}" data-value="${esc(value)}">${ico?icon(ico):''}${esc(text)}</button>`}
 function square(action,ico,title,value=''){return `<button type="button" class="square" title="${esc(title)}" aria-label="${esc(title)}" data-do="${action}" data-value="${esc(value)}">${icon(ico)}</button>`}
 const tile=t=>`<span class="tile ${tools[t]?.[2]||''}">${icon(tools[t]?.[1]||'file')}</span>`;
@@ -69,7 +69,7 @@ async function api(path,body,signal){
 function save(){
  if(!account.name){try{localStorage.setItem(localKey,JSON.stringify(state))}catch{toast('Browser storage full. Export your results before leaving.')}return}
  const copy={...structuredClone(state),owner:account.name};
- syncing=syncing.then(()=>api('workspace',copy)).catch(e=>toast('Changes not synced. '+e.message));
+ syncing=syncing.then(()=>api('workspace',copy)).then(()=>{if($('#savedBoard'))$('#savedBoard').textContent='Synced'}).catch(e=>{if($('#savedBoard'))$('#savedBoard').textContent='Sync failed';toast('Changes not synced. '+e.message)});
 }
 async function loadAccount(){
  account=await api('session');
@@ -79,7 +79,7 @@ async function loadAccount(){
 }
 function rail(){
  const selected=page==='run'?'activity':page;
- $('#nav').innerHTML=navs.map(([k,label,i],index)=>`${index===6?'<div class="caption">Library</div>':''}<a href="${k==='home'?'/':'/'+k}" data-do="nav" data-value="${k}" class="${k===selected?'active':''}" ${k===selected?'aria-current="page"':''}>${icon(i)}${label}${k==='files'&&state.runs.length?'<span>'+state.runs.length+'</span>':''}</a>`).join('');
+ $('#nav').innerHTML=navs.map(([k,label,i],index)=>`${index===10?'<div class="caption">Learn</div>':index===6?'<div class="caption">Library</div>':''}<a href="${k==='home'?'/':'/'+k}" data-do="nav" data-value="${k}" class="${k===selected?'active':''}" ${k===selected?'aria-current="page"':''}>${icon(i)}${label}${k==='files'&&state.runs.length?'<span>'+state.runs.length+'</span>':''}</a>`).join('');
  $('#section').textContent=navs.find(([k])=>k===selected)?.[1]||'Workspace';
  $('#identity').innerHTML=`<span class="avatar">${esc(account.name?.slice(0,2).toUpperCase()||'G')}</span><span><b>${esc(account.name||'Guest workspace')}</b><small>${account.name?'Personal account':'Sign in to sync'}</small></span>${icon('right')}`;
  $('#usage').innerHTML=`<span>${icon('spark')} AI calls today</span><strong>${sessionReady?account.used+' / '+account.limit:'—'}</strong><meter min="0" max="${account.limit}" value="${account.used}" aria-label="AI requests today"></meter>`;
@@ -93,17 +93,18 @@ function composer(home=false){
  <div class="actions"><input type="file" id="file" hidden accept=".csv,.tsv,.xlsx,.json,.txt,.md,.pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp">
  ${square('attach','clip','Attach a file')}
  <select id="tool" aria-label="Task tool">${choices(tool)}</select>
- ${tool==='chat'?`<select id="provider" aria-label="AI model">${options(['Auto',...account.providers].map(p=>[p,p==='Auto'?'Auto model':p]),provider)}</select>`:''}
+ ${tool==='chat'?`<select id="provider" aria-label="AI model">${Desk.models(provider)}</select>`:''}
  <button class="primary send" data-do="execute" aria-label="Run task"><span>Run task</span>${icon('arrow')}</button></div>
  ${notice?`<div role="alert" class="notice warn">${esc(notice)}</div>`:''}</div>`
 }
 function cards(keys){return `<div class="cards">${keys.map(t=>`<button class="card" data-do="tool" data-value="${t}">${tile(t)}<span class="corner">${icon('external')}</span><b>${tools[t][0]}</b><p>${tools[t][3]}</p></button>`).join('')}</div>`}
 function when(date){return new Date(date).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}
 const allRuns=()=>latest&&!state.runs.some(r=>r.id===latest.id)?[latest,...state.runs]:state.runs;
-function entries(rows){return `<div class="list">${rows.map(r=>`<button class="item" data-do="open" data-value="${esc(r.id)}">${tile(r.tool)}<span><b>${esc(r.goal.slice(0,120))}</b><small>${esc(tools[r.tool]?.[0])} · ${when(r.at)}</small></span><span class="tag">${r.rows.length?r.rows.length+' rows':esc(r.model||'Report')}</span>${icon('right')}</button>`).join('')}</div>`}
+function entries(rows){return `<div class="list">${rows.map(r=>`<button class="item" data-do="open" data-value="${esc(r.id)}">${tile(r.tool)}<span><b>${esc(r.goal.slice(0,120))}</b><small>${esc(tools[r.tool]?.[0]||Plan.extra[r.tool]?.[0])} · ${when(r.at)}</small></span><span class="tag">${r.rows.length?r.rows.length+' rows':esc(r.model||'Report')}</span>${icon('right')}</button>`).join('')}</div>`}
+function stackMarkup(){return `<div class="stack-view" data-animate="${hasViewedStack||innerWidth<720?'no':'yes'}"><button class="stack-toggle" type="button" aria-pressed="false" aria-describedby="stack-help"><canvas aria-hidden="true"></canvas><span class="stack-caption"><span>${icon('retry')} Drag to rotate</span><span class="stack-mode">See layers</span></span></button><span id="stack-help">Left and right arrows rotate. Home resets the view. Press Enter to separate the request, tools and result.</span></div>`}
 function home(){
- return `<section class="hero"><div class="stack-view" data-animate="${hasViewedStack?'no':'yes'}"><button class="stack-toggle" type="button" aria-pressed="false" aria-label="Explore the 3D workflow layers" aria-describedby="stack-help"><canvas aria-hidden="true"></canvas><span class="stack-caption"><span>${icon('retry')} Drag to rotate</span><span class="stack-mode">See layers</span></span></button><span id="stack-help">Left and right arrows rotate. Home resets the view. Press Enter to separate the request, tools and result.</span></div><div class="heroText"><div class="eyebrow"><i></i>Sandtable Studio</div><h1>What’s next?</h1><p>Ask a question, build a tool or automate a routine.</p><div class="row wrap">${button('nav','Build a workflow','workflows','primary','workflows')}${button('nav','MCP builder','external','outline','mcp-builder')}</div></div></section>${composer(true)}
- ${title('Quick start',button('nav','All tools','right','textBtn','agents'))}${cards(['jobs','research','clean','github'])}
+ return `<section class="hero">${stackMarkup()}<div class="heroText"><div class="eyebrow"><i></i>Sandtable Studio</div><h1>What’s next?</h1><p>Ask a question, build a tool or automate a routine.</p><div class="row wrap">${button('nav','Build a workflow','workflows','primary','workflows')}${button('nav','MCP builder','external','outline','mcp-builder')}</div></div></section>${composer(true)}
+ <div class="homeGuide"><span>${icon('play')} New to Studio? Learn with a sample task.</span>${button('nav','Quickstart guide','arrow','textBtn','quickstart')}</div>${title('Quick tools',button('nav','All tools','right','textBtn','agents'))}${cards(['jobs','research','clean','github'])}
  ${title('Recent activity',button('nav','View all','right','textBtn','activity'))}
  ${allRuns().length?entries(allRuns().slice(0,4)):`<div class="entry"><button class="item" data-do="example"><span class="tile">${icon('play')}</span><span><b>Try cleaning a sample job tracker</b><small>Run a real duplicate check on four sample rows.</small></span><span class="tag">Sample CSV</span>${icon('right')}</button></div>`}`
 }
@@ -119,68 +120,55 @@ const info={
  clean:'Paste CSV or upload a CSV, TSV, XLSX or JSON table. Leave the key blank to compare entire rows.',
  chat:'Ask a question or add a file up to 3 MB. You can review what goes to the model before running.'
 };
-let workflowName='',pending=null,progress='',brief='';
+let pending=null,progress='',brief='';
 function result(r){
  const cols=Object.keys(r.rows[0]||{});
  const cell=v=>/^https:\/\/[^\s]+$/i.test(v)?`<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open ${icon('external')}</a>`:esc(v);
  const grid=cols.length?`<div class="tableWrap" tabindex="0"><table><thead><tr>${cols.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row=>`<tr>${cols.map(k=>`<td>${cell(row[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
  return `<article data-id="${esc(r.id)}"><div class="task">${esc(r.goal)}${r.file?`<small> · ${esc(r.file)}</small>`:''}</div>
- <div class="result"><div class="spread"><div class="row">${tile(r.tool)}<b>${esc(r.model||tools[r.tool][0])}</b></div><small>${when(r.at)}</small></div>
+ <div class="result"><div class="spread"><div class="row">${tile(r.tool)}<b>${esc(r.model||tools[r.tool]?.[0]||Plan.extra[r.tool]?.[0])}</b></div><small>${when(r.at)}</small></div>
  <div class="answer">${esc(r.text)}</div>${grid}
  <details><summary>Execution details · ${r.steps.length} steps</summary><div class="trace">${r.steps.map(s=>`<div class="row">${icon('check')} ${esc(s.label)}<small>${s.ms} ms</small></div>`).join('')}</div></details>
  <div class="actions"><select aria-label="File format" class="export">${options(formats.map(k=>[k,k.toUpperCase()]),cols.length?'xlsx':'pdf')}</select>
- ${button('export','Download','download','primary')}${square('copy','copy','Copy result')}${square('edit','retry','Edit and rerun')}${square('share','external','Email or calendar')}${r.id===latest?.id?button('keep','Save result'):square('delete','trash','Remove result')}</div></div></article>`
+ ${button('export','Download','download','primary')}${square('copy','copy','Copy result')}${tools[r.tool]?square('edit','retry','Edit and rerun'):''}${square('share','external','Email or calendar')}${r.id===latest?.id?button('keep','Save result'):square('delete','trash','Remove result')}</div></div></article>`
 }
 function library(){
- const library=page==='files';
- return heading(library?'Files':'Activity',library?'Open a saved result to download Excel, Word, slides, PDF, CSV or JSON. Original uploads are discarded.':'Review recent runs, continue a conversation or try a different tool.')+
- `<div class="stack"><input class="filter" type="search" id="filter" aria-label="Search results" placeholder="Search by task, file or response"><div id="matches">${matches('')}</div></div>`
+ return Desk.banner('activity','Activity','Review completed tasks and resume a conversation. The bars show saved results over the last seven days.')+Desk.stats()+`<div class="stack"><input class="filter" type="search" id="filter" aria-label="Search results" placeholder="Search tasks and responses"><div id="matches">${matches('')}</div></div>`
 }
 function matches(q){
- const items=allRuns().filter(r=>[r.goal,r.text,r.file,tools[r.tool][0]].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+ const items=allRuns().filter(r=>[r.goal,r.text,r.file,tools[r.tool]?.[0]||Plan.extra[r.tool]?.[0]].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
  return items.length?entries(items):empty(q?'No results found':'No saved results yet',q?'Try a shorter search.':'Run a task to save your first result.')
-}
-function workflows(){
- return heading('Workflows','Run steps in order. AI steps can use results from earlier steps. Drag steps or use the arrows to reorder them.')+
- `<section class="block fields stack"><h3>Draft a workflow with AI</h3><label>What should the workflow accomplish?<textarea id="brief" maxlength="2500" placeholder="Find Python jobs, then summarize the skills to prepare for an interview.">${esc(brief)}</textarea></label><div class="row wrap">${button('draft','Draft steps','spark','primary')}<small>Review and edit the steps before they run.</small></div></section>
- <div class="block fields stack"><label>Workflow name<input maxlength="80" id="workflowName" placeholder="Weekly research digest" value="${esc(workflowName)}"></label>
- ${chain.length?flow(chain.map(s=>[tools[s.tool][1],tools[s.tool][0]]),true):''}<div>${chain.map((x,i)=>`<div draggable="true" data-step="${i}" class="step row">${tile(x.tool)}<b>${i+1}. ${tools[x.tool][0]}</b>${square('up','up','Move up',i)}${square('down','down','Move down',i)}${square('remove','trash','Remove step',i)}<textarea aria-label="Step ${i+1}" data-index="${i}" maxlength="12000" placeholder="${tools[x.tool][4]}">${esc(x.goal)}</textarea></div>`).join('')||'<p>Add a tool or start with the example workflow.</p>'}</div>
- <div class="row wrap"><select id="addTool" aria-label="Choose step">${choices('research')}</select>${button('add','Add step','plus')}${button('preset','Load example','spark','plain')}</div>
- <div class="row wrap">${button('runChain','Run workflow','play','primary')}${button('saveChain','Save workflow','check')}${button('reset','Clear','','plain')}</div></div>
- ${title('Saved workflows')}<div class="list">${state.templates.map((x,i)=>`<div class="item">${icon('workflows')}<span><b>${esc(x.name)}</b><small>${x.chain.length} steps</small></span>${button('load','Open','','secondary',i)}${square('forget','trash','Delete workflow',i)}</div>`).join('')||'<p>Saved workflows will appear here.</p>'}</div>`
 }
 function schedules(){
  const item=jobs[0];
- return heading('Schedules','Run a public data check once daily during the 04:00 UTC hour (9:30–10:30 am in India). No AI calls are used.')+
+ return Desk.banner('schedules','Schedules','Run a public data check once daily during the 04:00 UTC hour (9:30–10:30 am in India). No AI calls are used.')+Desk.calendar()+
  (account.name?`<form id="schedule" class="block stack fields"><h3>${item?'Daily check enabled':'New daily check'}</h3><label>Tool<select id="scheduleTool">${choices(item?.tool,true)}</select></label><label>Search or repository<input id="query" value="${esc(item?.goal)}" required maxlength="160" placeholder="Python"></label><p>One schedule per account. The next result replaces the previous scheduled result unless you save it.</p><div class="row"><button class="primary">${item?'Update':'Enable'} schedule</button>${item?button('disable','Disable'):''}</div></form>${latest?title('Latest check')+entries([latest]):''}`:empty('Sign in to schedule a task','Your schedule runs even when this browser is closed.','account','Sign in or create account'))
 }
 function settings(){
- return heading('Settings','Manage your workspace and the context shared with AI.')+`<div class="fields block stack"><label>Display name<input id="profile" maxlength="80" value="${esc(state.profile)}"></label>
+ return Desk.banner('settings','Settings','Manage your workspace and the context shared with AI.')+`<div class="fields block stack"><label>Display name<input id="profile" maxlength="80" value="${esc(state.profile)}"></label>
  <label>Instructions for AI<textarea id="memory" maxlength="1500" placeholder="For example, answer in simple English and include a Python example.">${esc(state.memory)}</textarea></label><p>Included with each AI request. Leave out secrets and sensitive information.</p>
  <div class="row wrap">${button('prefs','Save preferences','check','primary')}${button('theme','Switch theme','moon')}</div></div>
  <div class="block"><h3>${esc(account.name||'Guest workspace')}</h3><p>${account.name?'Your latest results and workflows sync to your account.':'Your results stay in this browser. Signing in opens a separate workspace.'}</p><div class="row wrap">${button('account',account.name?'Account':'Sign in')}${button('clear','Clear history','trash','plain')}</div></div>`
 }
-function integrations(){
- return heading('Integrations','See where your data goes and which services are available.')+button('nav','Open MCP builder','plug','primary','mcp-builder')+`<div class="dual">${[
- ['AI models',account.providers.join(', ')||'No model connected','chat'],['GitHub','Read public repository metadata and issues.','github'],['Crossref','Look up scholarly articles and DOI links.','research'],['Remotive & Arbeitnow','Read public job feeds.','jobs'],['Email & calendar','Open a draft or download a calendar reminder from a result. Review it in your own app.'],['Workspace storage',account.name?'Account sync enabled.':'Browser storage. Sign in to sync between devices.']
- ].map(([name,desc,t])=>`<section class="block"><h3>${esc(name)}</h3><p>${esc(desc)}</p>${t?button('tool','Open tool','arrow','textBtn',t):''}</section>`).join('')}</div>`
-}
 function render(){
- unmountStack?.();unmountStack=null;
+ Desk.closeMenu();unmountStack?.();unmountStack=null;
  rail();
  const r=getRun(active);
- const views={home,workflows,'mcp-builder':builderPage,schedules,files:library,activity:library,settings,integrations,
- agents:()=>heading('Tools','Choose a specialist for a single task, or combine them in a workflow.')+cards(Object.keys(tools))+title('Automation',button('nav','Build workflow','arrow','textBtn','workflows')),
- chat:()=>heading(tools[tool][0],info[tool])+composer()+title('Try an example')+button('prompt',tool==='clean'?'Load sample job tracker':presets[tool],'spark'),
- run:()=>r?`<div class="spread">${button('nav','Activity','clock','textBtn','activity')}${button('new','New task','plus')}</div><div class="thread">${thread(r).map(result).join('')}</div>${composer()}`:library()};
- main.innerHTML=busy?`<div class="block stack" role="status"><div class="row"><span class="spinner"></span><b>${esc(progress)}</b></div><p>${esc(goal.slice(0,160))}</p><div>${button('cancel','Stop waiting','close')}</div></div>`:views[page]();
- if(!busy&&page==='home'){
+ const views={home,workflows:Plan.view,'mcp-builder':builderPage,schedules,files:Desk.files,activity:library,settings:()=>settings()+Desk.privacy(),integrations:Desk.integrations,quickstart:Desk.guide,about:Desk.about,docs:Desk.docs,
+ agents:Desk.toolsView,
+ chat:()=>Desk.banner('chat',tools[tool][0],info[tool])+composer()+title('Try an example')+button('prompt',tool==='clean'?'Load sample job tracker':presets[tool],'spark')+title('Continue a conversation')+entries(allRuns().filter(r=>r.tool===tool).slice(0,3)),
+ run:()=>r?Desk.banner("run",r.workflow||"Task results","Review the answer, download a file or continue below.")+`<div class="spread">${button('nav','Activity','clock','textBtn','activity')}${button('new','New task','plus')}</div><div class="thread">${thread(r).map(result).join('')}</div>${composer()}`:library()};
+ main.innerHTML=busy?`<div class="block stack" role="status">${Desk.art("busy","Task in progress")}<div class="row"><span class="spinner"></span><b>${esc(progress)}</b></div><p>${esc(goal.slice(0,160))}</p><div>${button('cancel','Stop waiting','close')}</div></div>`:views[page]();
+ Desk.enhance(main);
+ if(!busy&&page==='workflows')Plan.fit();
+ if(!busy&&['home','about'].includes(page)){
   unmountStack=mountStack($('.stack-view'));hasViewedStack=true
  }
  if(state.profile&&page==='home'&&!busy)$('.hero h1').textContent='Hello, '+state.profile.slice(0,24);
 }
 function go(dest,t='chat',value='',id=null,push=true){
- if(busy)return toast('Stop the current task before switching views.');
+ if(busy||Plan.active())return toast('Stop the current task before switching views.');
+ if(page==='workflows')Plan.saveNow();
  modal.close();document.body.classList.remove('open');
  page=dest;active=id;goal=value;tool=t;file=null;field='';notice='';
  if(push)history.pushState({},'',page==='home'?'/':page==='run'?'/activity#'+id:'/'+page+(page==='chat'?'?tool='+tool:''));
@@ -189,10 +177,11 @@ function go(dest,t='chat',value='',id=null,push=true){
  if(page==='run')document.querySelectorAll('article')[thread(getRun(id)).findIndex(x=>x.id===id)]?.scrollIntoView({block:'start'})
 }
 function route(){
- const path=location.pathname.split('/')[1].replace(/^builder$/,'mcp-builder'),id=location.hash.slice(1),t=new URLSearchParams(location.search).get('tool');
+ const path=location.pathname.split('/')[1].replace(/^builder$/,'mcp-builder').replace(/^get-started$/,'quickstart').replace(/^planner$/,'workflows'),id=location.hash.slice(1),t=new URLSearchParams(location.search).get('tool');
  go(getRun(id)?'run':navs.some(([n])=>n===path)?path:'home',Object.hasOwn(tools,t)?t:'chat','',id,false);
  if(['login','signup'].includes(path))auth(path==='signup');
  if(path==='usage')usage();
+ if(path==='login'&&location.search.includes('failed=1'))toast('Google sign-in did not finish. Please try again.');
 }
 
 function usage(){
@@ -202,21 +191,17 @@ function auth(signup=false){
  if(account.name)return show('Signed in as '+account.name,`<p>Your guest workspace stays separate on this device.</p><div class="row">${button('nav','Settings','sliders','primary','settings')}${button('logout','Sign out')}</div>`);
  show(signup?'Create account':'Welcome back',`<form class="fields stack" id="auth" data-signup="${signup}"><p>Keep your workflows and results in a private workspace. Guest history stays on this device.</p>
  <label>Username<input name="name" autocomplete="username" required pattern="[a-z0-9_\\-]{3,32}" maxlength="32" placeholder="3–32 lowercase letters, digits, _ or -"></label>
- <label>Passphrase<input name="password" autocomplete="${signup?'new':'current'}-password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters"></label>${signup?'<small>Save your passphrase. Password recovery is unavailable.</small>':''}
- <button class="primary">${signup?'Create account':'Sign in'}</button>${button(signup?'account':'signup',signup?'Already registered? Sign in':'Create an account','','textBtn')}</form>`)
+ <label>Passphrase<input name="password" autocomplete="${signup?'new':'current'}-password" type="password" required minlength="12" maxlength="128" placeholder="At least 12 characters"></label>${signup?'<small>After signup, generate a recovery code in Settings.</small>':''}
+ <button class="primary">${signup?'Create account':'Sign in'}</button>${button(signup?'account':'signup',signup?'Already registered? Sign in':'Create an account','','textBtn')}${!signup?Desk.loginLinks():''}</form>`)
 }
-function validateChain(){
- if(!chain.length||chain.some(s=>!s.goal.trim()))throw Error('Add a goal for every step.');
-}
-function plan(multi=false){
- if(multi)validateChain();
+function plan(){
  const input=goal.trim()||(file&&tool==='clean'?'Clean '+file.name:'');
- if(!multi&&!input)throw Error('Enter a task first.');
- if(!multi&&!file&&tool==='chat'&&/\b(?:build|create|make|set up)\b.*\b(?:mcp|connector)\b|^mcp builder\b/i.test(input)){
+ if(!input)throw Error('Enter a task first.');
+ if(!file&&tool==='chat'&&/\b(?:build|create|make|set up)\b.*\b(?:mcp|connector)\b|^mcp builder\b/i.test(input)){
   description=input.slice(0,500);draft=answer=null;feedback='';go('mcp-builder');return toolAction('preview')
  }
- if(!multi&&file&&['github','research'].includes(tool))throw Error('Remove the attachment or switch to a file tool.');
- const steps=multi?chain.map(x=>({...x})):[{tool,goal:input,file,field}];
+ if(file&&['github','research'].includes(tool))throw Error('Remove the attachment or switch to a file tool.');
+ const steps=[{tool,goal:input,file,field}];
  const ai=steps.filter(x=>x.tool==='chat').length;
  if(!ai)return execute(steps);
  if(!sessionReady||!account.providers.length)throw Error('AI is unavailable. Try a data tool or reload the page.');
@@ -273,18 +258,19 @@ function download(blob,name){
 function handoff(r){
  const draft='mailto:?subject='+encodeURIComponent(r.goal.slice(0,80))+'&body='+encodeURIComponent(r.text.slice(0,900));
  show('Share or set a reminder',`<div class="stack fields"><p>Open up to 900 characters in your email app. You choose the recipient and send it.</p><a class="secondary" href="${esc(draft)}">Open email draft</a>
- <label>Reminder time (local)<input type="datetime-local" id="date"></label>${button('calendar','Download calendar event','calendar','primary',r.id)}</div>`)
+ <a class="secondary" rel="noopener noreferrer" target="_blank" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;su=${encodeURIComponent(r.goal.slice(0,80))}&amp;body=${encodeURIComponent(r.text.slice(0,900))}">Open draft in Gmail</a>
+ <label>Reminder time (local)<input type="datetime-local" id="date"></label>${button('googleEvent','Review in Google Calendar','calendar','secondary',r.id)}${button('calendar','Download calendar event','calendar','primary',r.id)}</div>`)
 }
-function eventFile(r){
+function eventFile(r,google=false){
  const d=new Date($('#date').value);if(isNaN(d.getTime()))throw Error('Choose a date and time.');
  const fmt=t=>new Date(t).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
  const name=r.goal.slice(0,90).replace(/[\r\n]+/g,' ').replace(/[\\,;]/g,'\\$&');
+ if(google){
+  const params=new URLSearchParams({action:'TEMPLATE',text:r.goal.slice(0,90),dates:fmt(d)+'/'+fmt(d.getTime()+1800000)});
+  window.open('https://calendar.google.com/calendar/render?'+params,'_blank','noopener,noreferrer');return
+ }
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Sandtable//Studio//EN','BEGIN:VEVENT','UID:'+uid()+'@sandtable','DTSTAMP:'+fmt(Date.now()),'DTSTART:'+fmt(d),'DTEND:'+fmt(d.getTime()+1800000),'SUMMARY:'+name,'END:VEVENT','END:VCALENDAR',''];
  download(new Blob([lines.join('\r\n')],{type:'text/calendar'}),'sandtable.ics');modal.close()
-}
-function move(a,b){
- if(a<0||a>=chain.length||b<0||b>=chain.length)return;
- chain.splice(b,0,chain.splice(a,1)[0]);render()
 }
 function problem(error){
  if(modal.open){
@@ -294,13 +280,14 @@ function problem(error){
 }
 async function action(el){
  const {do:a,value:v}=el.dataset,article=el.closest('article'),r=getRun(article?.dataset.id||v);
+ if(Plan.active()&&!['close','theme','cancel','export','copy'].includes(a))return toast('Stop or finish this workflow first.');
  if(busy&&a!=='cancel')return toast('A task is already running.');
  if(a!=='menu')document.body.classList.remove('open');
  switch(a){
  case 'describe':
   if(building)return;
   description=v;draft=answer=null;feedback='';render();$('#description').focus();return;
- case 'focusStep':return main.querySelector(`[data-index="${v}"]`)?.focus();
+ 
  case 'preview':case 'testTool':case 'saveTool':return toolAction(a);
  case 'openTool':
   if(building)return;
@@ -317,7 +304,7 @@ async function action(el){
  }
  case 'nav':return go(v);
  case 'menu':return document.body.classList.toggle('open');
- case 'new':go('home');return $('#goal').focus();
+ case 'new':go('home');return $('#goal')?.focus();
  case 'close':return modal.close();
  case 'open':return go('run','chat','',r.id);
  case 'account':return auth();
@@ -329,7 +316,7 @@ async function action(el){
   return rail()
  }
  case 'usage':return usage();
- case 'help':return show('Using Sandtable','<p>Pick a tool, enter a task and select Run task. Ctrl or ⌘ + Enter also runs it. Press / to search and Ctrl or ⌘ + K to start over.</p><p>Drop a file into the composer. Up to 3 MB, 40 PDF pages or 1,500 table rows. AI uses a limited excerpt of long files. Export important results from Files. History keeps up to 60 recent tasks.</p>'+button('example','Clean a sample spreadsheet','play','primary'));
+ case 'help':return go('quickstart');
  case 'search':show('Find a result',`<div class="stack"><input class="filter" id="filter" placeholder="Search activity…" aria-label="Search activity"><div id="matches">${matches('')}</div></div>`);return modal.querySelector('input').focus();
  case 'example':go('chat','clean',sample);return plan();
  case 'tool':return go('chat',v);
@@ -343,12 +330,13 @@ async function action(el){
   if(!brief.trim())throw Error('Describe your workflow first.');
   if(!account.providers.length)throw Error('No AI provider available. Build your steps manually below.');
   if(account.used>=account.limit)return usage();
-  return show('Draft steps with AI?',`<div class="stack"><p>Share the workflow description above with ${esc(provider==='Auto'?account.providers.slice(0,2).join(' or '):provider)}. This uses one AI call per provider attempt. No tools run until you review and run the workflow.</p>${chain.length?'<p>A successful draft will replace the steps in the editor. Saved workflows stay unchanged.</p>':''}<div class="row">${button('draftApproved','Create draft','spark','primary')}${button('close','Cancel')}</div></div>`);
+  return show('Draft steps with AI?',`<div class="stack"><p>Share the workflow description above with ${esc(provider==='Auto'?account.providers.slice(0,2).join(' or '):provider)}. This uses one AI call per provider attempt. No tools run until you review and run the workflow.</p><p>A draft replaces the current steps. You can undo this change.</p><div class="row">${button('draftApproved','Create draft','spark','primary')}${button('close','Cancel')}</div></div>`);
  case 'draftApproved':modal.close();return draftWorkflow();
  case 'copy':await navigator.clipboard.writeText(r.text+(r.rows.length?'\n'+JSON.stringify(r.rows,null,2):''));return toast('Copied result');
  case 'edit':go('chat',r.tool,r.goal);field=r.field||'';render();if(r.file)toast('Reattach your original file before running.');return;
  case 'share':return handoff(r);
  case 'calendar':return eventFile(r);
+ case 'googleEvent':return eventFile(r,true);
  case 'keep':remember(r);return toast('Saved in Files');
  case 'export':{
   const format=article.querySelector('.export').value;el.disabled=true;
@@ -359,16 +347,7 @@ async function action(el){
  case 'confirmclear':state.runs=[];save();modal.close();render();return toast('Saved activity cleared');
  case 'confirmforget':state.templates.splice(+v,1);save();modal.close();return render();
  case 'prefs':state.memory=$('#memory').value.trim();state.profile=$('#profile').value.trim();save();return toast('Preferences updated');
- case 'add':if(chain.length>=6)throw Error('Use up to six steps.');chain.push({tool:$('#addTool').value,goal:''});return render();
- case 'up':return move(+v,+v-1);
- case 'down':return move(+v,+v+1);
- case 'remove':chain.splice(+v,1);return render();
- case 'reset':workflowName='';chain=[];return render();
- case 'preset':workflowName='Research digest';chain=[{tool:'research',goal:presets.research},{tool:'chat',goal:'Group these titles by theme. Include the DOI URLs and avoid guessing paper findings.'}];return render();
- case 'saveChain':validateChain();if(!workflowName.trim())throw Error('Give your workflow a name.');
- state.templates=[{name:workflowName,chain:structuredClone(chain)},...state.templates.filter(x=>x.name!==workflowName)];save();render();return toast('Workflow saved');
- case 'load':workflowName=state.templates[v].name;chain=structuredClone(state.templates[v].chain);render();return window.scrollTo(0,0);
- case 'runChain':return plan(true);
+ default:return Desk.handle(a,v,r);
  case 'disable':await api('schedule',{...jobs[0],enabled:false});jobs=[];latest=null;render();return toast('Daily check disabled')
  }
 }
@@ -382,9 +361,9 @@ document.addEventListener('input',({target:t})=>{
  if(t.id==='queryValue'){const p=$('#review .answer');if(p)p.textContent=t.value.trim()===draft.query?draft.summary:'Try your new search to see the updated answer.';$('#reply')?.remove();answer=null}
  if(t.id==='goal')goal=t.value;
  if(t.id==='field')field=t.value.trim();
- if(t.id==='workflowName')workflowName=t.value;
+ 
  if(t.id==='brief')brief=t.value;
- if(t.dataset.index!==undefined)chain[t.dataset.index].goal=t.value;
+ 
  if(t.id==='filter')t.parentNode.querySelector('#matches').innerHTML=matches(t.value)
 });
 document.addEventListener('change',({target:t})=>{
@@ -394,7 +373,7 @@ document.addEventListener('change',({target:t})=>{
  if(t.id==='scheduleTool')$('#query').placeholder=presets[t.value]
 });
 document.addEventListener('submit',async e=>{
- e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
+ e.preventDefault();const f=e.target,b=f.querySelector('button:not([type="button"])');if(!b)return;b.disabled=true;
  try{
   if(f.id==='auth'){
    const form=new FormData(f);
@@ -414,17 +393,13 @@ document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&e.target.id==='goal')$('.send').click();
  if(e.key==='/'&&!e.target.matches('input,textarea,select')){e.preventDefault();$('.searchBtn').click()}
 });
-main.addEventListener('dragstart',e=>{const s=e.target.closest('[data-step]');if(s){drag=+s.dataset.step;e.dataTransfer.setData('text/plain',String(drag))}});
-main.addEventListener('dragend',()=>{drag=null});
 main.addEventListener('dragover',e=>{e.preventDefault();$('.composer')?.classList.add('hover')});
 main.addEventListener('dragleave',()=>$('.composer')?.classList.remove('hover'));
 main.addEventListener('drop',e=>{
- e.preventDefault();const s=e.target.closest('[data-step]');
- if(s&&drag!==null)move(drag,+s.dataset.step);
+ e.preventDefault();
  if($('.composer')){$('.composer').classList.remove('hover');attach(e.dataTransfer.files[0])}
- drag=null
 });
-window.addEventListener('popstate',()=>{if(!busy)route()});
+window.addEventListener('popstate',()=>{if(!busy&&!Plan.active())route()});
 try{document.documentElement.classList.toggle('dark',localStorage.getItem('studio-theme')==='dark')}catch{}
 if(!navigator.platform.includes('Mac'))$('.new kbd').textContent='Ctrl K';
 
@@ -444,7 +419,7 @@ const sourceLabels={jobs:['Job search','brief','Role or skill'],research:['Paper
 const examples=['Find Python jobs','Weather in Jaipur','Papers on solar energy','Check GitHub Ash1971-sys/Sandtable'];
 function builderPage(){
  const saved=state.connectors||[],s=draft&&sourceLabels[draft.source];
- return heading('MCP builder','Describe what you want to check. Save it as a tool you can use again.')+
+ return Desk.banner('mcp-builder','MCP builder','Describe what you want to check. Save it as a tool you can use again.')+
  `<div class="block fields stack maker"><label for="description">What should your tool do?</label>
  <textarea maxlength="500" id="description" placeholder="For example, find Python jobs or check the weather in Jaipur.">${esc(description)}</textarea>
  <div class="row wrap">${examples.map(x=>button('describe',x,'','example',x)).join('')}</div>
@@ -526,12 +501,12 @@ ${brief}`);
    if(!['jobs','research','github','chat'].includes(tool)||typeof goal!=='string'||!goal.trim()||goal.length>(tool==='chat'?3000:200))throw Error('Invalid draft');
    return {tool,goal:goal.trim()}
   });
-  workflowName=String(obj.name||'New workflow').slice(0,80);chain=steps;
+  Plan.importDraft(steps,String(obj.name||'New workflow').slice(0,80));
   toast('Draft ready. Check each query before sharing it with a public source.')
  }catch(e){
   toast(e.name==='AbortError'?'Stopped waiting.':e instanceof SyntaxError||e instanceof TypeError||e.message==='Invalid draft'?'Could not use this draft. Try a shorter request or add steps manually.':e.message)
  }finally{
-  busy=null;render();$('#workflowName')?.scrollIntoView({block:'center'});
+  busy=null;render();
   api('session').then(next=>{if(account.name===next.name){account=next;rail()}}).catch(()=>{})
  }
 }
