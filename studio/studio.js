@@ -102,7 +102,7 @@ function when(date){return new Date(date).toLocaleString(undefined,{day:'numeric
 const allRuns=()=>latest&&!state.runs.some(r=>r.id===latest.id)?[latest,...state.runs]:state.runs;
 function entries(rows){return `<div class="list">${rows.map(r=>`<button class="item" data-do="open" data-value="${esc(r.id)}">${tile(r.tool)}<span><b>${esc(r.goal.slice(0,120))}</b><small>${esc(tools[r.tool]?.[0])} · ${when(r.at)}</small></span><span class="tag">${r.rows.length?r.rows.length+' rows':esc(r.model||'Report')}</span>${icon('right')}</button>`).join('')}</div>`}
 function home(){
- return `<section class="hero"><canvas aria-hidden="true" id="sculpture" width="1080" height="750"></canvas><div class="heroText"><div class="eyebrow"><i></i>Sandtable Studio</div><h1>What’s next?</h1><p>Ask a question, build a tool or automate a routine.</p><div class="row wrap">${button('nav','Build a workflow','workflows','primary','workflows')}${button('nav','MCP builder','external','outline','mcp-builder')}</div></div></section>${composer(true)}
+ return `<section class="hero"><div class="stack-view" data-animate="${hasViewedStack?'no':'yes'}"><button class="stack-toggle" type="button" aria-pressed="false" aria-label="Explore the 3D workflow layers" aria-describedby="stack-help"><canvas aria-hidden="true"></canvas><span class="stack-caption"><span>${icon('retry')} Drag to rotate</span><span class="stack-mode">See layers</span></span></button><span id="stack-help">Left and right arrows rotate. Home resets the view. Press Enter to separate the request, tools and result.</span></div><div class="heroText"><div class="eyebrow"><i></i>Sandtable Studio</div><h1>What’s next?</h1><p>Ask a question, build a tool or automate a routine.</p><div class="row wrap">${button('nav','Build a workflow','workflows','primary','workflows')}${button('nav','MCP builder','external','outline','mcp-builder')}</div></div></section>${composer(true)}
  ${title('Quick start',button('nav','All tools','right','textBtn','agents'))}${cards(['jobs','research','clean','github'])}
  ${title('Recent activity',button('nav','View all','right','textBtn','activity'))}
  ${allRuns().length?entries(allRuns().slice(0,4)):`<div class="entry"><button class="item" data-do="example"><span class="tile">${icon('play')}</span><span><b>Try cleaning a sample job tracker</b><small>Run a real duplicate check on four sample rows.</small></span><span class="tag">Sample CSV</span>${icon('right')}</button></div>`}`
@@ -166,6 +166,7 @@ function integrations(){
  ].map(([name,desc,t])=>`<section class="block"><h3>${esc(name)}</h3><p>${esc(desc)}</p>${t?button('tool','Open tool','arrow','textBtn',t):''}</section>`).join('')}</div>`
 }
 function render(){
+ unmountStack?.();unmountStack=null;
  rail();
  const r=getRun(active);
  const views={home,workflows,'mcp-builder':builderPage,schedules,files:library,activity:library,settings,integrations,
@@ -173,7 +174,9 @@ function render(){
  chat:()=>heading(tools[tool][0],info[tool])+composer()+title('Try an example')+button('prompt',tool==='clean'?'Load sample job tracker':presets[tool],'spark'),
  run:()=>r?`<div class="spread">${button('nav','Activity','clock','textBtn','activity')}${button('new','New task','plus')}</div><div class="thread">${thread(r).map(result).join('')}</div>${composer()}`:library()};
  main.innerHTML=busy?`<div class="block stack" role="status"><div class="row"><span class="spinner"></span><b>${esc(progress)}</b></div><p>${esc(goal.slice(0,160))}</p><div>${button('cancel','Stop waiting','close')}</div></div>`:views[page]();
- if(!busy&&page==='home')drawArt();
+ if(!busy&&page==='home'){
+  unmountStack=mountStack($('.stack-view'));hasViewedStack=true
+ }
  if(state.profile&&page==='home'&&!busy)$('.hero h1').textContent='Hello, '+state.profile.slice(0,24);
 }
 function go(dest,t='chat',value='',id=null,push=true){
@@ -431,45 +434,7 @@ function wordmark(){
  [...'SANDTABLE'].forEach((c,i)=>glyphs[c].forEach((row,j)=>{for(let k=0;k<5;k++)if(row&(16>>k))dots+=`<circle cx="${i*19+k*3+2}" cy="${j*3+2}" r="1.23"/>`}));
  $('.brand').innerHTML=`<svg viewBox="0 0 183 23" fill="currentColor" aria-hidden="true">${dots}<circle cx="177" cy="17" r="4" fill="#f33124"/></svg>`
 }
-let sculpture;
-function drawArt(){
- const canvas=$('#sculpture');if(!canvas)return;
- if(sculpture){canvas.replaceWith(sculpture);return}
- sculpture=canvas;
- const ctx=canvas.getContext('2d'),tau=Math.PI*2;
- const {sin,cos,hypot}=Math;
- const curve=t=>[(2+.85*cos(3*t))*cos(2*t),(2+.85*cos(3*t))*sin(2*t),1.22*sin(3*t)];
- const norm=a=>{const m=hypot(...a);return a.map(v=>v/m)};
- const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const rotate=([x,y,z])=>{
-  const a=.34,b=.93,c=-.24;
-  let u=x*cos(a)-y*sin(a),v=x*sin(a)+y*cos(a);
-  const h=v*cos(b)-z*sin(b);
-  return [u*cos(c)-h*sin(c),u*sin(c)+h*cos(c),v*sin(b)+z*cos(b)]
- };
- const points=[];
- for(let i=0;i<470;i++){
-  const t=i*tau/470,p=curve(t),q=curve(t+.001);
-  const tangent=norm(q.map((v,k)=>v-p[k])),a=norm(cross(tangent,[0,0,1])),b=cross(tangent,a);
-  for(let j=0;j<72;j++){
-   const theta=j*tau/72+t*.65;
-   const normal=a.map((v,k)=>v*cos(theta)+b[k]*sin(theta));
-   const [x,y,z]=rotate(p.map((v,k)=>v+normal[k]*.72));
-   const [nx,ny,nz]=rotate(normal);if(nz<-.22)continue;
-   const light=Math.max(0,-.4*nx-.8*ny+.46*nz);
-   const luminance=Math.min(255,38+light*180+50*Math.pow(Math.max(0,nz),9)+32*Math.pow(1-Math.abs(nz),5)+z*9);
-   points.push([x,y,z,luminance,i>=296&&i<315,j,nz])
-  }
- }
- points.sort((a,b)=>a[2]-b[2]);
- for(const [x,y,z,value,red,j,nz] of points){
-   const k=148*(1+z*.034),u=530+x*k,v=367+y*k;
-   ctx.fillStyle='#101011';ctx.beginPath();ctx.arc(u,v,6.4,0,tau);ctx.fill();
-   const tone=Math.round(Math.max(26,value)*(j%6===0?.65:1));
-   ctx.fillStyle=red?`rgb(${Math.min(255,tone+100)},${tone*.17},${tone*.12})`:`rgb(${tone},${tone},${tone+2})`;
-   ctx.beginPath();ctx.arc(u,v,Math.max(1.5,3.5+z*.28+nz*.7),0,tau);ctx.fill()
- }
-}
+let unmountStack,hasViewedStack=false;
 function flow(steps,editable=false){
  return `<div class="graph" aria-label="Workflow steps"><div class="track">${steps.map(([key,label],i)=>`${i?'<span class="wire" aria-hidden="true"></span>':''}<${editable?'button':'div'} class="node" ${editable?`type="button" data-do="focusStep" data-value="${i}"`:''}><small>${String(i+1).padStart(2,'0')}</small>${icon(key)}<b>${esc(label)}</b></${editable?'button':'div'}>`).join('')}</div></div>`
 }

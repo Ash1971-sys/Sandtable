@@ -179,7 +179,7 @@ def download(kind:str, report:Report):
 
 @app.get("/{page:path}")
 def shell(page:str):
-    if page in ("studio.js","studio.css","icon.svg","landscape.svg"):
+    if page in ("studio.js","stack.js","studio.css","icon.svg","landscape.svg"):
         return FileResponse(ROOT/page)
     if page=="favicon.ico":
         return FileResponse(ROOT/"icon.svg",media_type="image/svg+xml")

@@ -206,7 +206,7 @@ main>*{min-width:0}
 .hero .primary{color:#131315;background:#fbfbfb}
 .hero .outline{color:white;border:1px solid #ffffff61;background:#111b}
 .hero .outline:hover{background:#333}
-#sculpture{position:absolute;width:53%;max-width:650px;right:-1%;top:50%;transform:translateY(-50%) rotate(-11deg);pointer-events:none}
+
 .composer,.homeComposer{margin:0;border-radius:16px;box-shadow:var(--shadow);border:1px solid var(--line);padding:17px 19px 14px}
 .composer textarea{height:50px;min-height:48px;font-size:17px}
 .composer .square{border-radius:50%}
@@ -259,20 +259,50 @@ button.node:hover{border-color:var(--ink)}
 #toast{background:var(--ink);color:var(--paper)}
 #reply .item b{line-height:1.5}
 @media(max-width:1120px){:root{--w:208px}.hero{padding:31px 3.5%}.hero button{padding:10px 13px}.heroText{width:59%}.hero p{max-width:300px}.card{padding:13px}}
-@media(max-width:950px){main{padding:10px 22px 60px}.top{height:57px}.hero{min-height:238px}.hero h1{font-size:46px}#hamburger{display:flex}.heroText{width:65%}#sculpture{width:52%;right:-5%}.card{padding:15px}.titlebar{margin-top:24px}}
+@media(max-width:950px){main{padding:10px 22px 60px}.top{height:57px}.hero{min-height:238px}.hero h1{font-size:46px}#hamburger{display:flex}.heroText{width:65%}.card{padding:15px}.titlebar{margin-top:24px}}
 @media(max-width:620px){
  main{padding:6px 13px 50px}.top{padding:0 11px 0 6px}.top:after{font-family:var(--mono);font-size:17px;text-transform:uppercase;letter-spacing:-1px}.searchBtn{border:0;padding:0;width:34px}.hero{padding:25px 18px 19px;min-height:0;display:block;margin-bottom:12px;border-radius:15px}
  .heroText{width:100%}.hero .eyebrow{margin-bottom:16px;font-size:10px}.hero h1{font-size:clamp(32px,8.3vw,46px);max-width:75%}.hero p{font-size:13px;margin:13px 0 18px;max-width:57%;color:#d0d0d0}
- #sculpture{top:36%;width:62%;right:-14%}.hero button{font-size:10px;gap:6px;padding:9px 11px;min-height:36px}.hero button svg{width:13px}.hero .row{gap:7px}
+ .hero button{font-size:10px;gap:6px;padding:9px 11px;min-height:36px}.hero button svg{width:13px}.hero .row{gap:7px}
  .composer,.homeComposer{padding:15px 12px 12px}.composer .actions{gap:5px}.composer textarea{font-size:16px}.composer .send{padding:8px 11px}.card{padding:14px 12px}.card b{font-size:14px}.card p{font-size:12px}.card .tile{margin:0 0 7px}.card .tile svg{width:23px;height:23px}.titlebar h2{font-size:20px}
  .pageHead{margin:12px 0 18px}.pageHead p{font-size:14px}.block,.result{padding:15px}.graph{padding:19px 10px}.node{width:82px;min-height:89px;padding:19px 5px 7px}.node b{font-size:11px}.node svg{width:18px;height:18px}.wire{width:18px}.node small{font-size:9px;top:6px;left:6px}.item{gap:10px;padding:13px}.maker label{font-size:16px}.maker .spread .primary{width:100%}.example{font-size:11px}.maker .row{gap:6px}
 }
-@media(max-width:375px){.hero button{font-size:9px;gap:4px;padding:8px 9px}.hero button svg{display:none}.hero .row{gap:5px}.hero{padding:20px 14px}.hero h1{font-size:30px}#sculpture{width:58%;right:-13%}.graph{padding:15px 7px}.node{width:66px}.node b{font-size:10px}.primary,.secondary,.plain{padding:9px 12px}}
+@media(max-width:375px){.hero button{font-size:9px;gap:4px;padding:8px 9px}.hero button svg{display:none}.hero .row{gap:5px}.hero{padding:20px 14px}.hero h1{font-size:30px}.graph{padding:15px 7px}.node{width:66px}.node b{font-size:10px}.primary,.secondary,.plain{padding:9px 12px}}
 
 #usage{padding:13px 9px;font-size:11px}
 #usage span:first-child{gap:4px}
 #identity b{font-size:13px}
 #identity small{font-size:11px}
-#sculpture{mask-image:linear-gradient(to right,transparent 0,#000 13%)}
-@media(max-width:950px){#sculpture{mask-image:linear-gradient(to right,transparent 0,#000 22%)}}
-@media(max-width:620px){.hero p{max-width:54%;text-wrap:pretty}.hero h1{max-width:62%}#sculpture{width:58%;right:-14%;top:35%;mask-image:linear-gradient(to right,transparent 0,#000 22%)}.hero .row{flex-wrap:wrap}.hero .outline{background:#101011}}
+
+
+@media(max-width:620px){.hero p{max-width:54%;text-wrap:pretty}.hero h1{max-width:62%}.hero .row{flex-wrap:wrap}.hero .outline{background:#101011}}
+
+.hero{min-height:324px;padding-block:32px;overflow:hidden}
+.hero:before,.dark .hero:before{opacity:.45;mask-image:linear-gradient(85deg,transparent 16%,black 79%)}
+.heroText{width:50%}
+.stack-view{position:absolute;inset:6px 1.5% 10px 50%;background:radial-gradient(ellipse at 50% 46%,#76767c36,transparent 67%);user-select:none;-webkit-user-select:none}
+.hero .stack-toggle{display:flex;flex-direction:column;width:100%;height:100%;gap:3px;min-height:0;background:none;padding:0;touch-action:pan-y pinch-zoom;outline-offset:-2px;border-radius:10px;letter-spacing:.035em}
+.stack-toggle canvas{display:block;flex:1;width:100%;height:0;min-height:0;cursor:grab;touch-action:pan-y pinch-zoom}
+.stack-toggle canvas:active{cursor:grabbing}
+.stack-caption,.stack-caption>span{display:flex;align-items:center;justify-content:center}
+.stack-caption{color:#bababf;gap:14px;font:10px/1.25 var(--mono);padding-bottom:3px}
+.stack-caption>span{gap:6px}
+.hero .stack-caption svg{width:13px;height:13px}
+.stack-mode{color:#f5f5f6;padding:6px 10px;border-radius:20px;border:1px solid #ffffff45}
+.stack-mode:after{content:"+";font:14px/10px var(--mono);color:#ff5245}
+.stack-toggle[aria-pressed="true"] .stack-mode:after{content:"−"}
+.stack-toggle:is(:focus-visible,:hover) .stack-mode{background:#ffffff1a;border-color:#ffffff8c}
+#stack-help{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+@media(max-width:1100px){.hero{min-height:304px}.heroText{width:52%}.stack-view{left:52%;right:1%}.hero .heroText button{font-size:10px}}
+@media(max-width:760px){.hero{min-height:274px}.hero .heroText button{padding:9px 11px}.hero .heroText .row{gap:6px}.hero h1{font-size:40px}.hero p{max-width:265px}}
+@media(max-width:660px){
+ .hero{display:flex;flex-direction:column;padding:13px 12px 20px;gap:18px;text-align:center}
+ .heroText{width:100%}.hero .eyebrow{justify-content:center;margin-bottom:12px}
+ .hero h1,.hero p{max-width:100%}.hero h1{font-size:36px}
+ .hero p{font-size:13px;max-width:240px;margin:9px auto 13px}
+ .hero .heroText .row{justify-content:center}
+ .stack-view{position:relative;inset:auto;width:100%;height:clamp(192px,53vw,233px)}
+ .hero:before,.dark .hero:before{mask-image:linear-gradient(0deg,black 5%,transparent 75%)}
+ .stack-caption{font-size:9px}.stack-mode{padding:5px 9px}
+}
+@media(max-width:375px){.hero .heroText button{font-size:9px;padding:7px 9px}.hero h1{font-size:31px}.hero p{margin-block:7px 11px}}
