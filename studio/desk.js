@@ -14,7 +14,9 @@ const Desk=(()=>{
   if(popup){popup.remove();trigger.setAttribute('aria-expanded','false');trigger.removeAttribute('aria-controls');if(focus)trigger.focus()}
   popup=trigger=null
  }
+ let disposeGlobe=null,globePaused=false;
  function enhance(root){
+  if(root===main&&disposeGlobe){disposeGlobe();disposeGlobe=null}
   root.querySelectorAll('select:not([data-custom])').forEach(s=>{
    s.dataset.custom='true';s.hidden=true;
    const label=s.getAttribute('aria-label')||s.parentElement.closest('label')?.firstChild.textContent.trim()||'Select';
@@ -82,8 +84,9 @@ const Desk=(()=>{
   el.dataset.ready=1;
   const ctx=el.getContext('2d');if(!ctx)return;
   const kind=el.dataset.kind,pi=Math.PI,{sin,cos}=Math;
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let rotation=0,queued=0;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const spinning=kind==='chat'&&tool==='chat';
+  let rotation=0,queued=0,phase=0;
   function draw(){
    queued=0;ctx.setTransform(2,0,0,2,350,170);ctx.clearRect(-176,-88,352,176);
    const a=.53+rotation,ca=cos(a),sa=sin(a);
@@ -119,13 +122,13 @@ const Desk=(()=>{
     for(let j=1;j<34;j++){
      const theta=pi*j/34,r=68*sin(theta);
      for(let i=0;i<76;i++){
-      const phi=2*pi*i/76+a*2+theta*.6;
+      const phi=2*pi*i/76+a*2+theta*.6+phase;
       const [x,y,z]=project([r*cos(phi),68*cos(theta),r*sin(phi)]);
       if(z>0)dot(x,y,.65+z/60,j===17||j===18?'#ff402f':'rgba(237,237,241,'+(.24+z/95)+')')
      }
     }
     for(let j=0;j<96;j++){
-     const u=j*pi/48;const [x,y]=project([122*cos(u),18*cos(u),77*sin(u)]);
+     const u=j*pi/48+phase*1.5;const [x,y]=project([122*cos(u),18*cos(u),77*sin(u)]);
      dot(x,y,j===10?4:1,j===10?'#ff402f':'#ffffff70')
     }
    }else if(kind==='files'||kind==='docs'||kind==='quickstart'){
@@ -162,7 +165,48 @@ const Desk=(()=>{
    shapes.sort((a,b)=>a[0]-b[0]).forEach(s=>s[1]())
   }
   draw();
-  if(!reduce){
+  if(spinning){
+   const toggle=document.createElement('button');
+   toggle.type='button';
+   toggle.className='square';
+   toggle.style.cssText='position:absolute;top:12px;right:12px;border-radius:50%;background:#0005;color:#eee;border:1px solid #ffffff38';
+   el.after(toggle);
+   let visible=false,last=null,target=0;
+   function tick(now){
+    queued=0;
+    if(!el.isConnected||!visible||document.hidden||globePaused||motion.matches)return;
+    const delta=last===null?0:Math.min(now-last,80);
+    if(last===null||delta>=32){
+     last=now;
+     // A full turn takes 18 seconds. Pointer movement adds a temporary offset.
+     phase=(phase+delta*2*pi/18000)%(4*pi);
+     rotation+=(target-rotation)*(1-Math.exp(-delta/120));
+     draw()
+    }
+    queued=requestAnimationFrame(tick)
+   }
+   function sync(){
+    cancelAnimationFrame(queued);queued=0;last=null;
+    toggle.hidden=motion.matches;
+    toggle.title=globePaused?'Resume globe rotation':'Pause globe rotation';
+    toggle.setAttribute('aria-label',toggle.title);
+    toggle.innerHTML=globePaused?icon('play'):'<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+    if(visible&&!document.hidden&&!motion.matches&&!globePaused)queued=requestAnimationFrame(tick)
+   }
+   toggle.onclick=()=>{globePaused=!globePaused;sync()};
+   el.addEventListener('pointermove',e=>{target=(e.offsetX/el.clientWidth-.5)*.8});
+   el.addEventListener('pointerleave',()=>{target=0});
+   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()});
+   observer.observe(el);
+   document.addEventListener('visibilitychange',sync);
+   motion.addEventListener('change',sync);
+   disposeGlobe=()=>{
+    cancelAnimationFrame(queued);observer.disconnect();
+    document.removeEventListener('visibilitychange',sync);
+    motion.removeEventListener('change',sync)
+   };
+   sync()
+  }else if(!motion.matches){
    el.addEventListener('pointermove',e=>{rotation=(e.offsetX/el.clientWidth-.5)*.8;if(!queued)queued=requestAnimationFrame(draw)});
    el.addEventListener('pointerleave',()=>{rotation=0;if(!queued)queued=requestAnimationFrame(draw)})
   }
