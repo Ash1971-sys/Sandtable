@@ -10,7 +10,7 @@ const Plan=(()=>{
  };
  const catalog=()=>({...tools,...extra});
  const copy=x=>structuredClone(x);
- const limit=24;
+ const limit=24,boxWidth=224,boxHeight=128;
  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
  let doc,undo=[],redo=[],sel=[],mode='canvas',zoom=1,pan=[30,70],link='',clipboard=[],pointer,dirty,timer;
  let message='',results={},states={},controller,gateResolve,runId,lastError='',focusOnly='',opened=false;
@@ -18,13 +18,13 @@ const Plan=(()=>{
  const def=t=>catalog()[t];
  const emptyDoc=()=>({name:'Untitled workflow',nodes:[]});
  function newNode(t,goal='',x=0,y=0){
-  return {id:uid(),tool:t,name:def(t)[0],goal,x,y,w:186,h:116,deps:[],provider:'Auto',timeout:45,retries:0,when:'always',source:'jobs',group:''}
+  return {id:uid(),tool:t,name:def(t)[0],goal,x,y,w:boxWidth,h:boxHeight,deps:[],provider:'Auto',timeout:45,retries:0,when:'always',source:'jobs',group:''}
  }
  function linear(items,name){
   const d={name,nodes:[]};
   items.forEach((v,i)=>{
    const portrait=innerWidth<660;
-   const n=newNode(v.tool,v.goal,portrait?0:i*246,portrait?i*166:0);
+   const n=newNode(v.tool,v.goal,portrait?0:i*(boxWidth+62),portrait?i*(boxHeight+50):0);
    if(i)n.deps.push(d.nodes[i-1].id);
    d.nodes.push(n)
   });return d
@@ -92,7 +92,7 @@ const Plan=(()=>{
   }
   for(const row of layers()){
    const height=row.reduce((h,n)=>h+n.h+42,0)-42;
-   let y=(116-height)/2;
+   let y=(boxHeight-height)/2;
    for(const n of row){n.x=x;n.y=Math.round(y);y+=n.h+42}
    x+=Math.max(...row.map(n=>n.w))+62
   }
@@ -129,24 +129,36 @@ const Plan=(()=>{
  function shelf(){
   return `<div class="shelf">${Object.entries(catalog()).map(([t,[name]])=>`<button type="button" draggable="true" data-toolbox="${t}" data-plan="add" data-key="${t}" title="Add ${esc(name)}">${toolMark(t)}${esc(name)}${icon('plus')}</button>`).join('')}</div>`
  }
+ // Reserve the two fixed rows, gaps, padding and borders before counting whole preview lines.
+ const previewLines=h=>Math.max(1,Math.floor((h-78)/16));
  function box(n){
   return `<div tabindex="0" role="group" aria-label="${esc(n.name)}" class="wfbox ${n.tool==='note'?'memo':''} ${sel.includes(n.id)?'chosen':''} ${n.group?'grouped':''} ${states[n.id]||''}" data-box="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">
    ${n.tool==='note'?'':`<button class="jack in" data-inlet="${n.id}" title="Connect here" aria-label="Connect to ${esc(n.name)}"></button><button class="jack out" data-outlet="${n.id}" title="Drag or click to start a connection" aria-label="Connect from ${esc(n.name)}"></button>`}
-   <div class="row">${toolMark(n.tool)}<b>${esc(n.name)}</b>${mini('edit','pencil','Edit '+n.name,n.id)}</div>
-   <div class="boxtext">${esc(n.goal||def(n.tool)[3])}</div>
+   <div class="row">${toolMark(n.tool)}<b title="${esc(n.name)}">${esc(n.name)}</b>${mini('edit','pencil','Edit '+n.name,n.id)}</div>
+   <div class="boxtext" style="--lines:${previewLines(n.h)}">${esc(n.goal||def(n.tool)[3])}</div>
    <div class="spread"><small>${n.group?'Group · ':''}${n.when==='always'?def(n.tool)[0]:'If '+n.when}</small>${n.tool==='note'?'':status(n)}</div>
    <span class="resize" data-resize="true"></span>
   </div>`
  }
- const path=(x,y,u,v)=>Math.abs(u-x)>135&&Math.abs(v-y)>95?`M ${x} ${y} C ${x+56} ${y} ${x+56} ${(v+y)/2} ${x} ${(v+y)/2} H ${u} C ${u-56} ${(v+y)/2} ${u-56} ${v} ${u} ${v}`:`M ${x} ${y} C ${x+Math.max(48,Math.abs(u-x)*.5)} ${y} ${u-Math.max(48,Math.abs(u-x)*.5)} ${v} ${u} ${v}`;
+ function path(a,u,v,h=0){
+  const x=a.x+a.w,y=a.y+a.h/2,mid=(x+u)/2;
+  // A forward connection never doubles back, even across a steep drop.
+  if(u>x||!h)return `M ${x} ${y} C ${mid} ${y} ${mid} ${v} ${u} ${v}`;
+  // For stacked or reversed boxes, cross the gap or go around both boxes.
+  const top=Math.min(a.y,v-h/2),bottom=Math.max(a.y+a.h,v+h/2);
+  const lane=Math.abs(v-y)>(a.h+h)/2
+   ? (y+v+Math.sign(v-y)*(a.h-h)/2)/2
+   : (y+v<=top+bottom?top-24:bottom+24);
+  return `M ${x} ${y} C ${x+38} ${y} ${x+38} ${lane} ${x} ${lane} H ${u} C ${u-38} ${lane} ${u-38} ${v} ${u} ${v}`
+ }
  function edges(target){
   const lines=[];
   for(const b of steps())for(const id of b.deps){
    const a=node(id);if(!a)continue;
-   const d=path(a.x+a.w,a.y+a.h/2,b.x,b.y+b.h/2);
+   const d=path(a,b.x,b.y+b.h/2,b.h);
    lines.push(`<path d="${d}" class="edge ${states[a.id]==='Done'?'finished':''}"/><path d="${d}" class="hit" data-wire="${id} ${b.id}"><title>Click to disconnect</title></path>`)
   }
-  const a=node(link);if(a&&target)lines.push(`<path class="edge drawing" d="${path(a.x+a.w,a.y+a.h/2,...target)}"/>`);
+  const a=node(link);if(a&&target)lines.push(`<path class="edge drawing" d="${path(a,...target)}"/>`);
   return lines.join('')
  }
  function canvas(){
@@ -534,7 +546,10 @@ const Plan=(()=>{
    for(const x of before.nodes){
     if(type==='resize'?x.id!==id:!sel.includes(x.id))continue;
     const n=node(x.id),box=document.querySelector('[data-box="'+n.id+'"]');
-    if(type==='resize'){n.w=clamp(Math.round(x.w+dx/zoom),162,390);n.h=clamp(Math.round(x.h+dy/zoom),104,290)}
+    if(type==='resize'){
+     n.w=clamp(Math.round(x.w+dx/zoom),162,390);n.h=clamp(Math.round(x.h+dy/zoom),104,290);
+     box.querySelector('.boxtext').style.setProperty('--lines',previewLines(n.h))
+    }
     else{n.x=Math.round((x.x+dx/zoom)/10)*10;n.y=Math.round((x.y+dy/zoom)/10)*10}
     Object.assign(box.style,{left:n.x+'px',top:n.y+'px',width:n.w+'px',height:n.h+'px'})
    }
