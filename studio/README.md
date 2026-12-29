@@ -29,3 +29,9 @@ Additional optional model configurations are GROQ_API_KEY, OPENAI_API_KEY, HF_TO
 - Guest history uses local storage. Account history uses private storage, with a 900 KB workspace limit and 60 recent results. Original files are discarded. Results may contain file contents. Concurrent edits use the latest successful save. There is no account recovery.
 - One daily public-data check per account is available via the authenticated cron endpoint. The latest scheduled result is replaced each day. Save it in Files to keep a copy. The scheduler is designed for small personal workloads, with no separate worker fleet.
 - Email drafts and calendar downloads require review in your own applications. No mailbox, private GitHub or calendar credentials are requested.
+
+## MCP builder
+
+Open /mcp-builder, describe a public search, and choose Build tool. Review the search, select Try it now, and save it for reuse. The builder supports job listings, papers, public GitHub issues and current city weather. It uses rules and plain-English templates, so these requests use no AI quota. It never follows a user-supplied address or writes to a connected service.
+
+Use in another app downloads a standalone Python launcher with the reviewed query as its default. In a local MCP client, use the command `uv` with separate arguments `run`, `--script` and the downloaded file's absolute path. This launches a read-only tool over standard input/output. Each lookup contacts Sandtable's public service. No account or key is embedded.

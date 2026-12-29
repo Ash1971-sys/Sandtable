@@ -9,11 +9,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+import builder
 import documents
 import engine
 import store
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(builder.router)
 ROOT = Path(__file__).parent
 PUBLIC = {"jobs", "github", "research"}
 
@@ -86,7 +88,7 @@ def save(req:Request, state:dict):
     if state.get("owner") != name:
         raise HTTPException(409, "Account changed. Reload before saving.")
     uid=store.digest(name)
-    selected={k:state[k] for k in ("runs","templates","memory","profile") if k in state}
+    selected={k:state[k] for k in ("runs","templates","memory","profile","connectors") if k in state}
     store.write("work/"+uid,selected,True)
     return {"ok":True}
 
@@ -181,7 +183,7 @@ def shell(page:str):
         return FileResponse(ROOT/page)
     if page=="favicon.ico":
         return FileResponse(ROOT/"icon.svg",media_type="image/svg+xml")
-    if page.strip("/") in ("","dashboard","chat","demo","planner","login","signup","workflows","integrations","files",
+    if page.strip("/") in ("","dashboard","mcp-builder","builder","chat","demo","planner","login","signup","workflows","integrations","files",
                             "activity","schedules","settings","agents","usage","docs","about","features","faq","get-started"):
         return FileResponse(ROOT/"index.html")
     raise HTTPException(404)

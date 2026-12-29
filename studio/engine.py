@@ -84,7 +84,8 @@ def jobs(query, resume=""):
             matches = words & set(re.findall(r"[a-z][a-z0-9+#.-]{2,}", clean(title+" "+desc).lower()))
             row.update({"Overlap": str(len(matches)), "Matching words": ", ".join(sorted(matches)[:12])})
         rows.append(row)
-    rows = sorted(unique(rows, "URL"), key=lambda r: -int(r.get("Overlap",0)))[:20]
+    rows = sorted(unique(rows, "URL"), key=lambda r: (-int(r.get("Overlap",0)),
+                  terms.casefold() not in r["Role"].casefold()))[:20]
     note = f"{len(rows)} distinct listings from {source} for “{terms}”."
     if not rows:
         note += " Try a broader keyword. The feed may have limited coverage."

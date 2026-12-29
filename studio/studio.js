@@ -42,7 +42,7 @@ const tools={
   chat:['AI chat','spark','gold','Ask a question, draft a report or analyze a file.','Describe a task or attach a document…']
 };
 const formats=['xlsx','pdf','docx','pptx','csv','json'];
-const navs=[['home','Home','home'],['chat','AI chat','chat'],['agents','My agents','agents'],['workflows','Workflows','workflows'],['schedules','Schedules','calendar'],['activity','Activity','clock'],['files','Files','folder'],['integrations','Integrations','plug'],['settings','Settings','sliders']];
+const navs=[['home','Home','home'],['chat','AI chat','chat'],['agents','Tools','agents'],['workflows','Workflows','workflows'],['mcp-builder','MCP builder','plug'],['schedules','Schedules','calendar'],['activity','Activity','clock'],['files','Files','folder'],['integrations','Integrations','layers'],['settings','Settings','sliders']];
 const def=()=>({runs:[],templates:[],profile:'',memory:''});
 const localKey='sandtable.studio.guest.v2';
 const readGuest=()=>{try{return JSON.parse(localStorage.getItem(localKey))||def()}catch{return def()}};
@@ -79,10 +79,10 @@ async function loadAccount(){
 }
 function rail(){
  const selected=page==='run'?'activity':page;
- $('#nav').innerHTML=navs.map(([k,label,i],index)=>`${index===5?'<div class="caption">Library</div>':''}<a href="${k==='home'?'/':'/'+k}" data-do="nav" data-value="${k}" class="${k===selected?'active':''}" ${k===selected?'aria-current="page"':''}>${icon(i)}${label}${k==='files'&&state.runs.length?'<span>'+state.runs.length+'</span>':''}</a>`).join('');
+ $('#nav').innerHTML=navs.map(([k,label,i],index)=>`${index===6?'<div class="caption">Library</div>':''}<a href="${k==='home'?'/':'/'+k}" data-do="nav" data-value="${k}" class="${k===selected?'active':''}" ${k===selected?'aria-current="page"':''}>${icon(i)}${label}${k==='files'&&state.runs.length?'<span>'+state.runs.length+'</span>':''}</a>`).join('');
  $('#section').textContent=navs.find(([k])=>k===selected)?.[1]||'Workspace';
  $('#identity').innerHTML=`<span class="avatar">${esc(account.name?.slice(0,2).toUpperCase()||'G')}</span><span><b>${esc(account.name||'Guest workspace')}</b><small>${account.name?'Personal account':'Sign in to sync'}</small></span>${icon('right')}`;
- $('#usage').innerHTML=`<span>${icon('spark')} Shared AI calls</span><strong>${sessionReady?account.used+' / '+account.limit:'—'}</strong><meter min="0" max="${account.limit}" value="${account.used}" aria-label="AI requests today"></meter>`;
+ $('#usage').innerHTML=`<span>${icon('spark')} AI calls today</span><strong>${sessionReady?account.used+' / '+account.limit:'—'}</strong><meter min="0" max="${account.limit}" value="${account.used}" aria-label="AI requests today"></meter>`;
  $('#theme').innerHTML=icon(document.documentElement.classList.contains('dark')?'sun':'moon')
 }
 function composer(home=false){
@@ -102,7 +102,7 @@ function when(date){return new Date(date).toLocaleString(undefined,{day:'numeric
 const allRuns=()=>latest&&!state.runs.some(r=>r.id===latest.id)?[latest,...state.runs]:state.runs;
 function entries(rows){return `<div class="list">${rows.map(r=>`<button class="item" data-do="open" data-value="${esc(r.id)}">${tile(r.tool)}<span><b>${esc(r.goal.slice(0,120))}</b><small>${esc(tools[r.tool]?.[0])} · ${when(r.at)}</small></span><span class="tag">${r.rows.length?r.rows.length+' rows':esc(r.model||'Report')}</span>${icon('right')}</button>`).join('')}</div>`}
 function home(){
- return `<section class="hero"><div class="eyebrow">${icon('spark')} Sandtable Studio</div><h1>What should we work on?</h1><p>Ask AI, explore live data or turn a file into a report.</p></section>${composer(true)}
+ return `<section class="hero"><canvas aria-hidden="true" id="sculpture" width="1080" height="750"></canvas><div class="heroText"><div class="eyebrow"><i></i>Sandtable Studio</div><h1>What’s next?</h1><p>Ask a question, build a tool or automate a routine.</p><div class="row wrap">${button('nav','Build a workflow','workflows','primary','workflows')}${button('nav','MCP builder','external','outline','mcp-builder')}</div></div></section>${composer(true)}
  ${title('Quick start',button('nav','All tools','right','textBtn','agents'))}${cards(['jobs','research','clean','github'])}
  ${title('Recent activity',button('nav','View all','right','textBtn','activity'))}
  ${allRuns().length?entries(allRuns().slice(0,4)):`<div class="entry"><button class="item" data-do="example"><span class="tile">${icon('play')}</span><span><b>Try cleaning a sample job tracker</b><small>Run a real duplicate check on four sample rows.</small></span><span class="tag">Sample CSV</span>${icon('right')}</button></div>`}`
@@ -144,7 +144,7 @@ function workflows(){
  return heading('Workflows','Run steps in order. AI steps can use results from earlier steps. Drag steps or use the arrows to reorder them.')+
  `<section class="block fields stack"><h3>Draft a workflow with AI</h3><label>What should the workflow accomplish?<textarea id="brief" maxlength="2500" placeholder="Find Python jobs, then summarize the skills to prepare for an interview.">${esc(brief)}</textarea></label><div class="row wrap">${button('draft','Draft steps','spark','primary')}<small>Review and edit the steps before they run.</small></div></section>
  <div class="block fields stack"><label>Workflow name<input maxlength="80" id="workflowName" placeholder="Weekly research digest" value="${esc(workflowName)}"></label>
- <div>${chain.map((x,i)=>`<div draggable="true" data-step="${i}" class="step row">${tile(x.tool)}<b>${i+1}. ${tools[x.tool][0]}</b>${square('up','up','Move up',i)}${square('down','down','Move down',i)}${square('remove','trash','Remove step',i)}<textarea aria-label="Step ${i+1}" data-index="${i}" maxlength="12000" placeholder="${tools[x.tool][4]}">${esc(x.goal)}</textarea></div>`).join('')||'<p>Add a tool or start with the example workflow.</p>'}</div>
+ ${chain.length?flow(chain.map(s=>[tools[s.tool][1],tools[s.tool][0]]),true):''}<div>${chain.map((x,i)=>`<div draggable="true" data-step="${i}" class="step row">${tile(x.tool)}<b>${i+1}. ${tools[x.tool][0]}</b>${square('up','up','Move up',i)}${square('down','down','Move down',i)}${square('remove','trash','Remove step',i)}<textarea aria-label="Step ${i+1}" data-index="${i}" maxlength="12000" placeholder="${tools[x.tool][4]}">${esc(x.goal)}</textarea></div>`).join('')||'<p>Add a tool or start with the example workflow.</p>'}</div>
  <div class="row wrap"><select id="addTool" aria-label="Choose step">${choices('research')}</select>${button('add','Add step','plus')}${button('preset','Load example','spark','plain')}</div>
  <div class="row wrap">${button('runChain','Run workflow','play','primary')}${button('saveChain','Save workflow','check')}${button('reset','Clear','','plain')}</div></div>
  ${title('Saved workflows')}<div class="list">${state.templates.map((x,i)=>`<div class="item">${icon('workflows')}<span><b>${esc(x.name)}</b><small>${x.chain.length} steps</small></span>${button('load','Open','','secondary',i)}${square('forget','trash','Delete workflow',i)}</div>`).join('')||'<p>Saved workflows will appear here.</p>'}</div>`
@@ -161,18 +161,19 @@ function settings(){
  <div class="block"><h3>${esc(account.name||'Guest workspace')}</h3><p>${account.name?'Your latest results and workflows sync to your account.':'Your results stay in this browser. Signing in opens a separate workspace.'}</p><div class="row wrap">${button('account',account.name?'Account':'Sign in')}${button('clear','Clear history','trash','plain')}</div></div>`
 }
 function integrations(){
- return heading('Integrations','See where your data goes and which services are available.')+`<div class="dual">${[
+ return heading('Integrations','See where your data goes and which services are available.')+button('nav','Open MCP builder','plug','primary','mcp-builder')+`<div class="dual">${[
  ['AI models',account.providers.join(', ')||'No model connected','chat'],['GitHub','Read public repository metadata and issues.','github'],['Crossref','Look up scholarly articles and DOI links.','research'],['Remotive & Arbeitnow','Read public job feeds.','jobs'],['Email & calendar','Open a draft or download a calendar reminder from a result. Review it in your own app.'],['Workspace storage',account.name?'Account sync enabled.':'Browser storage. Sign in to sync between devices.']
  ].map(([name,desc,t])=>`<section class="block"><h3>${esc(name)}</h3><p>${esc(desc)}</p>${t?button('tool','Open tool','arrow','textBtn',t):''}</section>`).join('')}</div>`
 }
 function render(){
  rail();
  const r=getRun(active);
- const views={home,workflows,schedules,files:library,activity:library,settings,integrations,
- agents:()=>heading('My agents','Choose a specialist for a single task, or combine them in a workflow.')+cards(Object.keys(tools))+title('Automation',button('nav','Build workflow','arrow','textBtn','workflows')),
+ const views={home,workflows,'mcp-builder':builderPage,schedules,files:library,activity:library,settings,integrations,
+ agents:()=>heading('Tools','Choose a specialist for a single task, or combine them in a workflow.')+cards(Object.keys(tools))+title('Automation',button('nav','Build workflow','arrow','textBtn','workflows')),
  chat:()=>heading(tools[tool][0],info[tool])+composer()+title('Try an example')+button('prompt',tool==='clean'?'Load sample job tracker':presets[tool],'spark'),
  run:()=>r?`<div class="spread">${button('nav','Activity','clock','textBtn','activity')}${button('new','New task','plus')}</div><div class="thread">${thread(r).map(result).join('')}</div>${composer()}`:library()};
  main.innerHTML=busy?`<div class="block stack" role="status"><div class="row"><span class="spinner"></span><b>${esc(progress)}</b></div><p>${esc(goal.slice(0,160))}</p><div>${button('cancel','Stop waiting','close')}</div></div>`:views[page]();
+ if(!busy&&page==='home')drawArt();
  if(state.profile&&page==='home'&&!busy)$('.hero h1').textContent='Hello, '+state.profile.slice(0,24);
 }
 function go(dest,t='chat',value='',id=null,push=true){
@@ -185,7 +186,7 @@ function go(dest,t='chat',value='',id=null,push=true){
  if(page==='run')document.querySelectorAll('article')[thread(getRun(id)).findIndex(x=>x.id===id)]?.scrollIntoView({block:'start'})
 }
 function route(){
- const path=location.pathname.split('/')[1],id=location.hash.slice(1),t=new URLSearchParams(location.search).get('tool');
+ const path=location.pathname.split('/')[1].replace(/^builder$/,'mcp-builder'),id=location.hash.slice(1),t=new URLSearchParams(location.search).get('tool');
  go(getRun(id)?'run':navs.some(([n])=>n===path)?path:'home',Object.hasOwn(tools,t)?t:'chat','',id,false);
  if(['login','signup'].includes(path))auth(path==='signup');
  if(path==='usage')usage();
@@ -208,6 +209,9 @@ function plan(multi=false){
  if(multi)validateChain();
  const input=goal.trim()||(file&&tool==='clean'?'Clean '+file.name:'');
  if(!multi&&!input)throw Error('Enter a task first.');
+ if(!multi&&!file&&tool==='chat'&&/\b(?:build|create|make|set up)\b.*\b(?:mcp|connector)\b|^mcp builder\b/i.test(input)){
+  description=input.slice(0,500);draft=answer=null;feedback='';go('mcp-builder');return toolAction('preview')
+ }
  if(!multi&&file&&['github','research'].includes(tool))throw Error('Remove the attachment or switch to a file tool.');
  const steps=multi?chain.map(x=>({...x})):[{tool,goal:input,file,field}];
  const ai=steps.filter(x=>x.tool==='chat').length;
@@ -290,6 +294,24 @@ async function action(el){
  if(busy&&a!=='cancel')return toast('A task is already running.');
  if(a!=='menu')document.body.classList.remove('open');
  switch(a){
+ case 'describe':
+  if(building)return;
+  description=v;draft=answer=null;feedback='';render();$('#description').focus();return;
+ case 'focusStep':return main.querySelector(`[data-index="${v}"]`)?.focus();
+ case 'preview':case 'testTool':case 'saveTool':return toolAction(a);
+ case 'openTool':
+  if(building)return;
+  draft=state.connectors[+v];description=({weather:'Weather in ',github:'Check GitHub ',research:'Find papers on ',jobs:'Find jobs for '})[draft.source]+draft.query;feedback='';answer=null;render();$('#review').scrollIntoView({block:'nearest'});return;
+ case 'removeTool':return show('Remove this saved tool?',`<p>${esc(state.connectors[+v].query)}</p><div class="row">${button('confirmTool','Remove','trash','primary',v)}${button('close','Cancel')}</div>`);
+ case 'confirmTool':state.connectors.splice(+v,1);save();modal.close();return render();
+ case 'exportTool':
+  if($('#queryValue').value.trim()!==draft.query)throw Error('Try or save your new search first.');
+  return show('Use your tool in another app',`<div class="stack"><p>You can keep using your tool here. If another app supports MCP, download a copy for that app. The file includes your search and contacts Sandtable when used.</p>${button('downloadTool','Download tool','download','primary')}<details><summary>Setup for another app</summary><p>Install uv, then select a local MCP server in your app. Set the command to <code>uv</code>. Add <code>run</code>, <code>--script</code> and the full path to your downloaded file as three separate arguments.</p></details></div>`);
+ case 'downloadTool':{
+  const response=await fetch('/api/builder/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(draft)});
+  if(!response.ok)throw Error('The download could not start. Try your search again.');
+  download(await response.blob(),'sandtable-'+draft.source+'.py');modal.close();return
+ }
  case 'nav':return go(v);
  case 'menu':return document.body.classList.toggle('open');
  case 'new':go('home');return $('#goal').focus();
@@ -353,6 +375,8 @@ document.addEventListener('click',e=>{
 });
 $('#veil').onclick=()=>document.body.classList.remove('open');
 document.addEventListener('input',({target:t})=>{
+ if(t.id==='description'){description=t.value;if(draft){draft=answer=null;$('#review')?.remove();$('#reply')?.remove()}$('#builderStatus').textContent='';feedback=''}
+ if(t.id==='queryValue'){const p=$('#review .answer');if(p)p.textContent=t.value.trim()===draft.query?draft.summary:'Try your new search to see the updated answer.';$('#reply')?.remove();answer=null}
  if(t.id==='goal')goal=t.value;
  if(t.id==='field')field=t.value.trim();
  if(t.id==='workflowName')workflowName=t.value;
@@ -380,6 +404,7 @@ document.addEventListener('submit',async e=>{
  }catch(err){problem(err)}finally{b.disabled=false}
 });
 document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&e.target.id==='description'&&!building)toolAction('preview').catch(problem);
  if(e.key==='Escape')document.body.classList.remove('open');
  if(modal.open||busy||e.isComposing)return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('.new').click()}
@@ -399,6 +424,117 @@ main.addEventListener('drop',e=>{
 window.addEventListener('popstate',()=>{if(!busy)route()});
 try{document.documentElement.classList.toggle('dark',localStorage.getItem('studio-theme')==='dark')}catch{}
 if(!navigator.platform.includes('Mac'))$('.new kbd').textContent='Ctrl K';
+
+function wordmark(){
+ const glyphs={S:[15,16,16,14,1,1,30],A:[14,17,17,31,17,17,17],N:[17,25,25,21,19,19,17],D:[30,17,17,17,17,17,30],T:[31,4,4,4,4,4,4],B:[30,17,17,30,17,17,30],L:[16,16,16,16,16,16,31],E:[31,16,16,30,16,16,31]};
+ let dots='';
+ [...'SANDTABLE'].forEach((c,i)=>glyphs[c].forEach((row,j)=>{for(let k=0;k<5;k++)if(row&(16>>k))dots+=`<circle cx="${i*19+k*3+2}" cy="${j*3+2}" r="1.23"/>`}));
+ $('.brand').innerHTML=`<svg viewBox="0 0 183 23" fill="currentColor" aria-hidden="true">${dots}<circle cx="177" cy="17" r="4" fill="#f33124"/></svg>`
+}
+let sculpture;
+function drawArt(){
+ const canvas=$('#sculpture');if(!canvas)return;
+ if(sculpture){canvas.replaceWith(sculpture);return}
+ sculpture=canvas;
+ const ctx=canvas.getContext('2d'),tau=Math.PI*2;
+ const {sin,cos,hypot}=Math;
+ const curve=t=>[(2+.85*cos(3*t))*cos(2*t),(2+.85*cos(3*t))*sin(2*t),1.22*sin(3*t)];
+ const norm=a=>{const m=hypot(...a);return a.map(v=>v/m)};
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const rotate=([x,y,z])=>{
+  const a=.34,b=.93,c=-.24;
+  let u=x*cos(a)-y*sin(a),v=x*sin(a)+y*cos(a);
+  const h=v*cos(b)-z*sin(b);
+  return [u*cos(c)-h*sin(c),u*sin(c)+h*cos(c),v*sin(b)+z*cos(b)]
+ };
+ const points=[];
+ for(let i=0;i<470;i++){
+  const t=i*tau/470,p=curve(t),q=curve(t+.001);
+  const tangent=norm(q.map((v,k)=>v-p[k])),a=norm(cross(tangent,[0,0,1])),b=cross(tangent,a);
+  for(let j=0;j<72;j++){
+   const theta=j*tau/72+t*.65;
+   const normal=a.map((v,k)=>v*cos(theta)+b[k]*sin(theta));
+   const [x,y,z]=rotate(p.map((v,k)=>v+normal[k]*.72));
+   const [nx,ny,nz]=rotate(normal);if(nz<-.22)continue;
+   const light=Math.max(0,-.4*nx-.8*ny+.46*nz);
+   const luminance=Math.min(255,38+light*180+50*Math.pow(Math.max(0,nz),9)+32*Math.pow(1-Math.abs(nz),5)+z*9);
+   points.push([x,y,z,luminance,i>=296&&i<315,j,nz])
+  }
+ }
+ points.sort((a,b)=>a[2]-b[2]);
+ for(const [x,y,z,value,red,j,nz] of points){
+   const k=148*(1+z*.034),u=530+x*k,v=367+y*k;
+   ctx.fillStyle='#101011';ctx.beginPath();ctx.arc(u,v,6.4,0,tau);ctx.fill();
+   const tone=Math.round(Math.max(26,value)*(j%6===0?.65:1));
+   ctx.fillStyle=red?`rgb(${Math.min(255,tone+100)},${tone*.17},${tone*.12})`:`rgb(${tone},${tone},${tone+2})`;
+   ctx.beginPath();ctx.arc(u,v,Math.max(1.5,3.5+z*.28+nz*.7),0,tau);ctx.fill()
+ }
+}
+function flow(steps,editable=false){
+ return `<div class="graph" aria-label="Workflow steps"><div class="track">${steps.map(([key,label],i)=>`${i?'<span class="wire" aria-hidden="true"></span>':''}<${editable?'button':'div'} class="node" ${editable?`type="button" data-do="focusStep" data-value="${i}"`:''}><small>${String(i+1).padStart(2,'0')}</small>${icon(key)}<b>${esc(label)}</b></${editable?'button':'div'}>`).join('')}</div></div>`
+}
+
+let description='',draft=null,answer=null,feedback='',building=false;
+const sourceLabels={jobs:['Job search','brief','Role or skill'],research:['Paper finder','globe','Research topic'],weather:['Weather report','sun','City'],github:['GitHub updates','branch','Public project']};
+const examples=['Find Python jobs','Weather in Jaipur','Papers on solar energy','Check GitHub Ash1971-sys/Sandtable'];
+function builderPage(){
+ const saved=state.connectors||[],s=draft&&sourceLabels[draft.source];
+ return heading('MCP builder','Describe what you want to check. Save it as a tool you can use again.')+
+ `<div class="block fields stack maker"><label for="description">What should your tool do?</label>
+ <textarea maxlength="500" id="description" placeholder="For example, find Python jobs or check the weather in Jaipur.">${esc(description)}</textarea>
+ <div class="row wrap">${examples.map(x=>button('describe',x,'','example',x)).join('')}</div>
+ <div class="spread"><small>Public searches only. Leave out private details.</small>${button('preview','Build tool','arrow','primary')}</div></div>
+ <div id="builderStatus" role="status">${building?'<div class="notice row"><span class="spinner"></span>Working on your request…</div>':feedback?`<div class="notice warn">${esc(feedback)}</div>`:''}</div>
+ ${draft?`<section id="review" class="block fields stack"><div class="spread"><h2>${esc(s[0])}</h2><span class="tag">${icon('check')}Ready to try</span></div>
+ ${flow([['pencil','Your question'],[s[1],s[0]],['chat','Your answer']])}
+ <div class="answer">${esc(draft.summary)}</div>
+ <label>${esc(s[2])}<input id="queryValue" maxlength="180" value="${esc(draft.query)}"></label>
+ <div class="row wrap">${button('testTool','Try it now','play','primary')}${button('saveTool','Save tool','plus')}${button('exportTool','Use in another app','external','plain')}</div>
+ <small>Trying this tool shares your search with ${({jobs:'a public job board',github:'GitHub',research:'Crossref',weather:'Open-Meteo'})[draft.source]}. It uses no AI calls.</small></section>`:''}
+ ${answer?`<section id="reply" class="result"><div class="eyebrow">Your answer</div><div class="answer">${esc(answer.answer)}</div>
+ <div class="list">${answer.rows.map(row=>{
+ const label=row.Title||row.Issue||row.Role,detail=[row.Company,row.Location,row.Year,row.Publisher].filter(Boolean).join(' · ');
+ return `<a class="item" href="${esc(/^https:\/\/[^\s]+$/.test(row.URL)?row.URL:'#')}" target="_blank" rel="noopener noreferrer">${icon('file')}<span><b>${esc(label)}</b><small>${esc(detail)}</small></span>${icon('external')}</a>`
+ }).join('')}</div>${draft.source==='weather'?'<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">View the weather source</a>':''}</section>`:''}
+ ${title('Saved tools')}<div class="list">${saved.map((x,i)=>`<div class="item">${icon(sourceLabels[x.source]?.[1])}<span><b>${esc(x.name)}</b><small>${esc(x.query)}</small></span>${button('openTool','Open','','secondary',i)}${square('removeTool','trash','Remove saved tool',i)}</div>`).join('')||'<p>Save your first tool to find it here.</p>'}</div>`
+}
+async function toolAction(a){
+ if(building)return;
+ const isNew=a==='preview';
+ const payload=isNew?{request:description}:{source:draft.source,query:$('#queryValue').value.trim()};
+ if(!isNew&&!payload.query)throw Error('Add your search first.');
+ if(isNew&&!description.trim())throw Error('Describe what you want to look up.');
+ feedback='';building=true;
+ if(isNew){draft=null;$('#review')?.remove();$('#reply')?.remove()}
+ if(a==='testTool'||isNew)answer=null;
+ const host=$('#builderStatus');
+ host.innerHTML='<div class="notice row"><span class="spinner"></span>Working on your request…</div>';
+ const editor=$('#description'),search=$('#queryValue');
+ editor.disabled=true;if(search)search.disabled=true;
+ try{
+  const value=await api('builder/'+(a==='testTool'?'test':'preview'),payload);
+  if(!host.isConnected)return;
+  if(a==='testTool')answer=value;
+  if(draft?.query!==value.query&&a!=='testTool')answer=null;
+  draft={name:value.name,source:value.source,query:value.query,summary:value.summary};
+  if(a==='saveTool'){
+   state.connectors=[draft,...(state.connectors||[]).filter(t=>t.source!==draft.source||t.query!==draft.query)];
+   save();toast('Tool saved in MCP builder.')
+  }
+ }catch(e){
+  feedback=/^(I[ ’']|Please |Which |Try |What |Choose )/.test(e.message)?e.message:'I couldn’t finish this search. Try a shorter request or try again later.'
+ }
+ finally{
+  building=false;
+  if(!host.isConnected&&page==='mcp-builder')render();
+  if(host.isConnected){
+   render();
+   $(feedback?'#builderStatus':a==='testTool'?'#reply':'#review')?.scrollIntoView({block:'nearest'})
+  }
+ }
+}
+
+wordmark();
 main.innerHTML='<div class="row"><span class="spinner"></span> Opening workspace…</div>';
 loadAccount().catch(()=>{account.name=null;toast('Sync unavailable. Using this browser for guest tasks.')}).finally(route);
 

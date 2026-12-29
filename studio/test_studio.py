@@ -88,3 +88,33 @@ def test_boundaries():
     assert c.post("/api/run",data={"tool":"clean","goal":"a,a\nx,y"}).status_code==422
     assert c.get("/app.py").status_code==404
     assert c.get("/chat").status_code==200
+
+
+@pytest.mark.parametrize(("prompt","source","query"), [
+    ("Find remote Python jobs", "jobs", "Python"),
+    ("Create an MCP that finds Python jobs for me", "jobs", "Python"),
+    ("Show me Delhi weather", "weather", "Delhi"),
+    ("Find solar energy papers", "research", "solar energy"),
+    ("Find papers on solar energy", "research", "solar energy"),
+    ("Check https://github.com/Ash1971-sys/Sandtable", "github", "Ash1971-sys/Sandtable"),
+    ("What's the weather in Jaipur?", "weather", "Jaipur"),
+])
+def test_builder(prompt,source,query):
+    c=TestClient(app)
+    r=c.post("/api/builder/preview",json={"request":prompt})
+    assert r.status_code==200 and r.json()["source"]==source and r.json()["query"]==query
+    assert r.json()["summary"].startswith("I’ll ")
+    code=c.post("/api/builder/download",json={"request":prompt}).content
+    compile(code,"tool.py","exec")
+    assert b"FastMCP" in code and b"API_KEY" not in code
+
+
+def test_builder_english_and_limits(monkeypatch):
+    c=TestClient(app)
+    for s in ("Post a job","weather","Find jobs","https://unknown.example","Check GitHub","Delete a GitHub issue"):
+        r=c.post("/api/builder/preview",json={"request":s})
+        assert r.status_code==422 and isinstance(r.json()["detail"],str)
+    monkeypatch.setattr(engine,"jobs",lambda *_: ("ignored",[{"Company":"ACME","Role":"Designer","URL":"https://example.org"}]))
+    r=c.post("/api/builder/test",json={"source":"jobs","query":"design"})
+    assert r.json()["answer"].startswith("I found") and "ACME" in r.json()["answer"]
+    assert not store.keys(store.quota())
