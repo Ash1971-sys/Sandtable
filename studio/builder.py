@@ -40,7 +40,7 @@ def interpret(d):
     if not source:
         if re.search(r"\b(delete|post|change|send|write|submit|apply|remove|close)\b",request,re.I):
             raise HTTPException(422, "I can look up information, but I can’t make changes or send anything. "+HELP)
-        if repo or re.search(r"\b(github|repo|repository)\b",request,re.I):
+        if (repo and not re.search(r"\b(?:jobs?|roles?|openings?|vacancies|positions?)\b",request,re.I)) or re.search(r"\b(github|repo|repository)\b",request,re.I):
             source="github"
             query=(repo[1] or repo[2]) if repo else ""
         elif re.search(r"\b(weather|temperature|forecast)\b",request,re.I):
@@ -58,7 +58,7 @@ def interpret(d):
             source="jobs"
             query=re.sub(r"^.*?\b(?:find|check|track|show|search for|look for|look up|get|list|monitor|fetch|search|want|need|see)\b\s*","",request,flags=re.I)
             query=re.sub(r"^.*?\b(?:tool|connector|builder|mcp)\s+(?:that|for|to|which)\s+","",query,flags=re.I)
-            query=re.sub(r"\b(?:me|finds|find|looks|the|a|an|all|new|open|latest|available|remote|jobs?|roles?|openings?|vacancies|positions?|for|about|in|that|match|my|please|search|to|help)\b"," ",query,flags=re.I)
+            query=re.sub(r"\b(?:me|finds|find|looks|the|a|an|all|new|open|latest|available|jobs?|roles?|openings?|vacancies|positions?|for|about|that|match|my|please|search|to|help)\b"," ",query,flags=re.I)
         elif re.search(r"\b(research|papers?|publications?|studies|articles?)\b",request,re.I):
             source="research"
             query=re.split(r"\b(?:research|papers?|publications?|studies|articles?)\b",request,flags=re.I)[-1]
@@ -73,6 +73,7 @@ def interpret(d):
     if source not in SERVICES:
         raise HTTPException(422, HELP)
     query=" ".join(query.split()).strip(" :,.!?")
+
     check_text(query)
     if source=="github" and not re.fullmatch(r"[\w-]{1,64}/[\w.-]{1,100}",query):
         raise HTTPException(422,"Which public GitHub project should I check? Paste a link like https://github.com/Ash1971-sys/Sandtable.")
@@ -120,9 +121,14 @@ def builder(action:str,d:Description):
             result=engine.run(source,query)
             rows=result["rows"]
             if source=="jobs":
-                answer=(f'I found {len(rows)} job listings for “{query}”. The first one is {rows[0]["Role"]} at {rows[0]["Company"]}. '
-                        "Open a listing to check its requirements and apply." if rows else
-                        f'I didn’t find any jobs for “{query}”. Try a broader skill or role.')
+                if rows:
+                    first=rows[0]
+                    count="one match" if len(rows)==1 else f"{len(rows)} matches"
+                    answer=(f'I found {count} for “{query}”. '
+                            f'{first["Company"]} is hiring for {first["Role"]}. '
+                            'Open the listing to check the requirements and apply.')
+                else:
+                    answer=result["text"]
             elif source=="github":
                 answer=(f'I found {len(rows)} open issues among the most recent updates to {query}. '
                         f'The latest is “{rows[0]["Issue"]}”.' if rows else

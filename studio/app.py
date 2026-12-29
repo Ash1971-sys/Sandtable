@@ -11,6 +11,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+import json
+import jobs as job_search
 import builder
 import documents
 import engine
@@ -18,6 +20,7 @@ import store
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(builder.router)
+app.include_router(job_search.router)
 app.include_router(accounts.router)
 
 
@@ -153,8 +156,16 @@ async def execute(req:Request):
         raise HTTPException(422,"Choose AI chat to analyze an image.")
     if tool=="chat" and form.get("approval")!="yes":
         raise HTTPException(403,"Approve sharing this task with the selected model.")
+    filters = None
+    if tool=="jobs" and "filters" in form:
+        try:
+            filters = json.loads(str(form["filters"]))
+            if not isinstance(filters,dict):
+                raise ValueError
+        except ValueError:
+            raise HTTPException(422,"Check your job search filters.")
     return await run_in_threadpool(engine.run,tool,goal,data,rows,str(form.get("context",""))[:16000],
-        str(form.get("provider","Auto")),image,str(form.get("field",""))[:120])
+        str(form.get("provider","Auto")),image,str(form.get("field",""))[:120],filters)
 
 
 class Report(BaseModel):

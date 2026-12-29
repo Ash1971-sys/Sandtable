@@ -59,39 +59,9 @@ def unique(rows, field=""):
     return result
 
 
-def jobs(query, resume=""):
-    terms = query.strip()[:90] or "python"
-    candidates, source = [], "Remotive"
-    try:
-        data = read("https://remotive.com/api/remote-jobs", {"search": terms, "limit": 30})
-        for j in data.get("jobs", []):
-            candidates.append((j["title"], j["company_name"], j.get("candidate_required_location", ""),
-                               j["url"], j.get("description", ""),j.get("publication_date","")[:10]))
-    except HTTPException:
-        source = "Arbeitnow"
-        data = read("https://www.arbeitnow.com/api/job-board-api")
-        for j in data.get("data", []):
-            if terms.casefold() in (j["title"] + " " + j["description"]).casefold():
-                candidates.append((j["title"], j["company_name"], j.get("location", ""), j["url"], j["description"],""))
-    words = set(re.findall(r"[a-z][a-z0-9+#.-]{2,}", resume.lower())) - set("the and for are with from have this able that you your".split())
-    rows = []
-    for title, company, location, url, desc, posted in candidates:
-        if not safe_link(url):
-            continue
-        row = {"Role": clean(title), "Company": clean(company), "Location": clean(location), "Posted": posted,
-               "Source": source, "URL": url}
-        if words:
-            matches = words & set(re.findall(r"[a-z][a-z0-9+#.-]{2,}", clean(title+" "+desc).lower()))
-            row.update({"Overlap": str(len(matches)), "Matching words": ", ".join(sorted(matches)[:12])})
-        rows.append(row)
-    rows = sorted(unique(rows, "URL"), key=lambda r: (-int(r.get("Overlap",0)),
-                  terms.casefold() not in r["Role"].casefold()))[:20]
-    note = f"{len(rows)} distinct listings from {source} for “{terms}”."
-    if not rows:
-        note += " Try a broader keyword. The feed may have limited coverage."
-    if words:
-        note += " Sorted by shared words with your document. Check eligibility directly."
-    return note, rows
+def jobs(query, resume="", filters=None):
+    from jobs import search
+    return search(query, resume, filters)
 
 
 def github(goal):
@@ -171,7 +141,7 @@ def ask(goal, context, provider="Auto", image=None):
     raise HTTPException(502, "Model unavailable. Your draft is intact. Try again or use a data tool.")
 
 
-def run(tool, goal, data="", rows=None, history="", provider="Auto", image=None, field=""):
+def run(tool, goal, data="", rows=None, history="", provider="Auto", image=None, field="", filters=None):
     rows = rows or []
     started = time.monotonic()
     steps, model = [], None
@@ -179,8 +149,8 @@ def run(tool, goal, data="", rows=None, history="", provider="Auto", image=None,
         steps.append({"label":label,"ms":round((time.monotonic()-started)*1000)})
     step("Received " + str(len(rows))+" rows" if rows else "Validated request")
     if tool=="jobs":
-        result, rows = jobs(goal, data)
-        step("Fetched listings and checked unique links")
+        result, rows = jobs(goal, data, filters) if filters is not None else jobs(goal, data)
+        step("Checked location, preferences and unique listing links")
     elif tool=="github":
         result, rows = github(goal)
         step("Read GitHub and excluded pull requests")
@@ -206,4 +176,9 @@ def run(tool, goal, data="", rows=None, history="", provider="Auto", image=None,
     if len(json.dumps(rows,ensure_ascii=False).encode())>350_000:
         raise HTTPException(413, "Result is too large to keep in history. Try a smaller table.")
     step(f"Checked {len(rows)} result rows" if rows else "Checked response")
-    return {"text":result,"rows":rows,"steps":steps,"model":model,"tool":tool}
+    output = {"text":result,"rows":rows,"steps":steps,"model":model,"tool":tool}
+    if tool=="jobs":
+        from jobs import parse
+        role, prefs = parse(goal,filters)
+        output["search"] = {**prefs.model_dump(), "role":role}
+    return output

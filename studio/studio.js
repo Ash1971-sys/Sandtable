@@ -35,7 +35,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.datase
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID();
 const tools={
-  jobs:['Job tracker','brief','orange','Find remote roles and rank matches with a résumé.','Search jobs by keyword, e.g. Python'],
+  jobs:['Job tracker','brief','orange','Search by city, role and experience.','Try “Python jobs in Jaipur” or enter your preferences below'],
   research:['Research a topic','globe','blue','Find papers with links to the original research.','What topic should I look up?'],
   clean:['Clean a spreadsheet','table','','Trim cells and remove duplicate rows.','Paste CSV with headers, or attach a spreadsheet'],
   github:['Review a repo','branch','violet','Check open issues and repository activity.','Enter owner/repository, e.g. Ash1971-sys/Sandtable'],
@@ -85,11 +85,70 @@ function rail(){
  $('#usage').innerHTML=`<span>${icon('spark')} AI calls today</span><strong>${sessionReady?account.used+' / '+account.limit:'—'}</strong><meter min="0" max="${account.limit}" value="${account.used}" aria-label="AI requests today"></meter>`;
  $('#theme').innerHTML=icon(document.documentElement.classList.contains('dark')?'sun':'moon')
 }
+
+function defaultJobs(){return {city:'',mode:'',level:'',salary:0}}
+let filters=defaultJobs(),rewriting=false;
+function jobOptions(){
+ const choose=(label,key,items)=>`<label>${label}<select aria-label="${label}" data-job="${key}">${options(items,filters[key])}</select></label>`;
+ return `<div class="jobPanel">
+ <div class="jobFields">
+ <label>City<input data-job="city" type="text" aria-label="City" placeholder="e.g. Jaipur" maxlength="64" value="${esc(filters.city)}"></label>
+ ${choose('Experience','level',[['','All levels'],['fresher','Fresher'],['intern','Internship'],['experienced','Experienced']])}
+ ${choose('Work mode','mode',[['','Any mode'],['onsite','On-site'],['hybrid','Hybrid'],['remote','Remote']])}
+ <label>Minimum ₹ / year<input type="number" min="0" step="1" max="100000000" inputmode="numeric" aria-label="Minimum annual salary" data-job="salary" value="${esc(filters.salary||'')}" placeholder="Any pay"></label>
+ </div>
+ <div class="spread jobActions">${account.providers.includes('Gemini')?button('jobAI','Set filters with Gemini','spark','secondary'):''}
+ ${button('jobClear','Reset filters','retry','textBtn')}</div>
+ <small>City filters use the location on the listing. Pay and work mode filters exclude jobs that omit those details. Standard searches use no AI calls.</small>
+ </div>`
+}
+function externalJobs(s){
+ if(!s)return '';
+ const params=new URLSearchParams({keywords:s.role||'',location:s.city||'India'});
+ if(s.mode)params.set('f_WT',({remote:'2',hybrid:'3',onsite:'1'})[s.mode]);
+ if(s.level==='intern'||s.level==='fresher')params.set('f_E',s.level==='intern'?'1':'1,2');
+ const indeed=new URLSearchParams({q:[s.role,s.level,s.mode].filter(Boolean).join(' '),l:s.city||'India'});
+ return `<div class="jobSources"><span>Search separately</span>
+ <a href="https://www.linkedin.com/jobs/search/?${esc(params.toString())}" rel="noopener noreferrer" target="_blank">LinkedIn ${icon('external')}</a>
+ <a href="https://in.indeed.com/jobs?${esc(indeed.toString())}" rel="noopener noreferrer" target="_blank">Indeed ${icon('external')}</a>
+ <small>Check filters on each board.</small></div>`
+}
+function jobMatches(r){
+ return `<div class="jobList">${r.rows.map(row=>`<section class="jobMatch">
+ <div><h3>${esc(row.Role)}</h3><p>${esc(row.Company)} · ${esc(row.Location)}</p>
+ <div class="jobMeta">${[row.Source,row.Experience,row['Work mode'],row['Annual minimum'],row.Posted].filter(t=>t&&!['Undisclosed','Unspecified'].includes(t)).map(t=>`<span>${esc(t)}</span>`).join('')}</div>
+ ${row['Matching words']?`<small>Résumé matches · ${esc(row['Matching words'])}</small>`:''}</div>
+ ${/^https:\/\/[^\s]+$/i.test(row.URL)?`<a class="secondary" target="_blank" rel="noopener noreferrer" href="${esc(row.URL)}">View job ${icon('external')}</a>`:''}
+ </section>`).join('')}</div>`
+}
+function reviewJobs(){
+ if(!goal.trim())throw Error('Describe the kind of job you want first.');
+ if(goal.trim().length>500)throw Error('Keep the request under 500 characters.');
+ if(account.used>=account.limit)return usage();
+ show('Set filters with Gemini?',`<div class="stack">
+ <p>Gemini will read only the text below. Your attached résumé stays out of this request. Review the suggested filters before running your search.</p>
+ <div class="notice">${esc(goal.trim())}</div><p>Replaces the current filters. Uses one shared call. ${account.limit-account.used} remaining today.</p>
+ <div class="row wrap">${button('jobApproved','Suggest filters','spark','primary')}${button('close','Cancel')}</div></div>`)
+}
+async function suggestJobs(el){
+ if(rewriting)return;
+ const request=goal.trim();rewriting=true;el.disabled=true;el.textContent='Reading request…';
+ try{
+  const {role,...suggested}=await api('jobs/interpret',{request,approval:true});
+  if(!modal.open||!el.isConnected||goal.trim()!==request)return;
+  modal.close();goal=role;filters=suggested;notice='';render();toast('Review the filters, then run your search.');
+ }finally{
+  rewriting=false;el.disabled=false;el.textContent='Suggest filters';
+  api('session').then(next=>{if(account.name===next.name){account=next;rail()}}).catch(()=>{})
+ }
+}
+
 function composer(home=false){
  return `<div class="composer ${home?'homeComposer':''}">
  ${file?`<div class="row"><span class="tag">${esc(file.name)}${square('removeFile','close','Remove file')}</span></div>`:''}
  <textarea id="goal" maxlength="12000" aria-label="Task" placeholder="${tools[tool][4]}">${esc(goal)}</textarea>
  ${tool==='clean'?`<input class="filter" id="field" value="${esc(field)}" placeholder="Optional duplicate key, e.g. Email" aria-label="Duplicate key">`:''}
+ ${tool==='jobs'?jobOptions():''}
  <div class="actions"><input type="file" id="file" hidden accept=".csv,.tsv,.xlsx,.json,.txt,.md,.pdf,.docx,.pptx,.jpg,.jpeg,.png,.webp">
  ${square('attach','clip','Attach a file')}
  <select id="tool" aria-label="Task tool">${choices(tool)}</select>
@@ -112,9 +171,9 @@ function home(){
 const getRun=id=>allRuns().find(r=>r.id===id);
 const thread=r=>allRuns().filter(a=>(a.thread||a.id)===(r.thread||r.id)).reverse();
 const sample='Job ID,Role,Status\nJ101,Analyst,Applied\nJ102,Developer,Interview\nJ102,Developer,Interview\nJ103,Designer,Offer';
-const presets={jobs:'Python',github:'Ash1971-sys/Sandtable',research:'Retrieval augmented generation',clean:sample,chat:'Create a seven-day study plan for a junior Python developer interview.'};
+const presets={jobs:'Python jobs in Jaipur',github:'Ash1971-sys/Sandtable',research:'Retrieval augmented generation',clean:sample,chat:'Create a seven-day study plan for a junior Python developer interview.'};
 const info={
- jobs:'Search by keyword. Attach a text résumé for a word overlap ranking. Only the keyword goes to the jobs service.',
+ jobs:'Search live employer listings and job boards. Add a résumé to rank results by shared words. Only search criteria go to job boards.',
  research:'Search Crossref by topic, title or author. Check the original papers using their DOI links.',
  github:'Enter a public GitHub repository to see its activity and recent issues.',
  clean:'Paste CSV or upload a CSV, TSV, XLSX or JSON table. Leave the key blank to compare entire rows.',
@@ -127,7 +186,7 @@ function result(r){
  const grid=cols.length?`<div class="tableWrap" tabindex="0"><table><thead><tr>${cols.map(k=>`<th>${esc(k)}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row=>`<tr>${cols.map(k=>`<td>${cell(row[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
  return `<article data-id="${esc(r.id)}"><div class="task">${esc(r.goal)}${r.file?`<small> · ${esc(r.file)}</small>`:''}</div>
  <div class="result"><div class="spread"><div class="row">${tile(r.tool)}<b>${esc(r.model||tools[r.tool]?.[0]||Plan.extra[r.tool]?.[0])}</b></div><small>${when(r.at)}</small></div>
- <div class="answer">${esc(r.text)}</div>${grid}
+ <div class="answer">${esc(r.text)}</div>${r.tool==='jobs'&&r.search?externalJobs(r.search)+jobMatches(r):grid}
  <details><summary>Execution details · ${r.steps.length} steps</summary><div class="trace">${r.steps.map(s=>`<div class="row">${icon('check')} ${esc(s.label)}<small>${s.ms} ms</small></div>`).join('')}</div></details>
  <div class="actions"><select aria-label="File format" class="export">${options(formats.map(k=>[k,k.toUpperCase()]),cols.length?'xlsx':'pdf')}</select>
  ${button('export','Download','download','primary')}${square('copy','copy','Copy result')}${tools[r.tool]?square('edit','retry','Edit and rerun'):''}${square('share','external','Email or calendar')}${r.id===latest?.id?button('keep','Save result'):square('delete','trash','Remove result')}</div></div></article>`
@@ -170,7 +229,7 @@ function go(dest,t='chat',value='',id=null,push=true){
  if(busy||Plan.active())return toast('Stop the current task before switching views.');
  if(page==='workflows')Plan.saveNow();
  modal.close();document.body.classList.remove('open');
- page=dest;active=id;goal=value;tool=t;file=null;field='';notice='';
+ page=dest;active=id;goal=value;tool=t;filters=defaultJobs();file=null;field='';notice='';
  if(push)history.pushState({},'',page==='home'?'/':page==='run'?'/activity#'+id:'/'+page+(page==='chat'?'?tool='+tool:''));
  render();window.scrollTo(0,0);
  if(page==='chat')$('#goal').focus();
@@ -195,13 +254,17 @@ function auth(signup=false){
  <button class="primary">${signup?'Create account':'Sign in'}</button>${button(signup?'account':'signup',signup?'Already registered? Sign in':'Create an account','','textBtn')}${!signup?Desk.loginLinks():''}</form>`)
 }
 function plan(){
- const input=goal.trim()||(file&&tool==='clean'?'Clean '+file.name:'');
+ const input=goal.trim()||(tool==='jobs'&&Object.values(filters).some(Boolean)?'jobs':file&&tool==='clean'?'Clean '+file.name:'');
  if(!input)throw Error('Enter a task first.');
  if(!file&&tool==='chat'&&/\b(?:build|create|make|set up)\b.*\b(?:mcp|connector)\b|^mcp builder\b/i.test(input)){
   description=input.slice(0,500);draft=answer=null;feedback='';go('mcp-builder');return toolAction('preview')
  }
  if(file&&['github','research'].includes(tool))throw Error('Remove the attachment or switch to a file tool.');
- const steps=[{tool,goal:input,file,field}];
+ if(!file&&tool==='chat'&&/^(?:(?:please\s+)?(?:find|show|look for|search|list|get|check)\b.*\b(?:jobs?|openings?|vacancies|internships?)\b|(?:jobs?|internships?)\s+in\b)/i.test(input)){
+  tool='jobs';filters=defaultJobs();render();toast('Review your job search or choose Set filters with Gemini.');return
+ }
+ if(tool==='jobs'&&(!Number.isInteger(filters.salary)||filters.salary<0||filters.salary>100000000))throw Error('Use a positive annual amount in whole rupees.');
+ const steps=[{tool,goal:input,file,field,filters:tool==='jobs'?{...filters}:null}];
  const ai=steps.filter(x=>x.tool==='chat').length;
  if(!ai)return execute(steps);
  if(!sessionReady||!account.providers.length)throw Error('AI is unavailable. Try a data tool or reload the page.');
@@ -228,13 +291,14 @@ async function execute(steps){
   for(const [i,s] of steps.entries()){
    progress=`${steps.length>1?'Step '+(i+1)+' of '+steps.length+' · ':''}${tools[s.tool][0]} in progress`;render();window.scrollTo(0,0);
    const form=new FormData();form.set('tool',s.tool);form.set('goal',s.goal);
+   if(s.filters)form.set('filters',JSON.stringify(s.filters));
    if(s.file)form.set('file',s.file);if(s.field)form.set('field',s.field);
    if(s.tool==='chat'){
     const log=historyRows.slice(-6).map(x=>x.goal+'\n'+x.text+'\n'+JSON.stringify(x.rows).slice(0,10000)).join('\n');
     form.set('context',state.memory+'\n'+log.slice(-14000));form.set('provider',provider);form.set('approval','yes')
    }
    const data=await api('run',form,controller.signal);
-   last={...data,at:new Date().toISOString(),id:uid(),thread:id,goal:s.goal,file:s.file?.name||'',field:s.field||''};
+   last={...data,at:new Date().toISOString(),id:uid(),thread:id,goal:data.search?[data.search.role||'Jobs',data.search.city?'in '+data.search.city:'',data.search.level,data.search.mode,data.search.salary?'₹'+data.search.salary+'/year':''].filter(Boolean).join(' '):s.goal,file:s.file?.name||'',field:s.field||''};
    historyRows.push(last);remember(last)
   }
  }catch(e){
@@ -320,9 +384,12 @@ async function action(el){
  case 'search':show('Find a result',`<div class="stack"><input class="filter" id="filter" placeholder="Search activity…" aria-label="Search activity"><div id="matches">${matches('')}</div></div>`);return modal.querySelector('input').focus();
  case 'example':go('chat','clean',sample);return plan();
  case 'tool':return go('chat',v);
- case 'prompt':goal=presets[tool];render();return $('#goal').focus();
+ case 'prompt':if(tool==='jobs')filters=defaultJobs();goal=presets[tool];render();return $('#goal').focus();
  case 'attach':return $('#file').click();
  case 'removeFile':file=null;return render();
+ case 'jobAI':return reviewJobs();
+ case 'jobApproved':return suggestJobs(el);
+ case 'jobClear':filters=defaultJobs();notice='';render();return;
  case 'execute':return plan();
  case 'cancel':return busy?.abort();
  case 'approve':modal.close();return execute(pending);
@@ -333,7 +400,9 @@ async function action(el){
   return show('Draft steps with AI?',`<div class="stack"><p>Share the workflow description above with ${esc(provider==='Auto'?account.providers.slice(0,2).join(' or '):provider)}. This uses one AI call per provider attempt. No tools run until you review and run the workflow.</p><p>A draft replaces the current steps. You can undo this change.</p><div class="row">${button('draftApproved','Create draft','spark','primary')}${button('close','Cancel')}</div></div>`);
  case 'draftApproved':modal.close();return draftWorkflow();
  case 'copy':await navigator.clipboard.writeText(r.text+(r.rows.length?'\n'+JSON.stringify(r.rows,null,2):''));return toast('Copied result');
- case 'edit':go('chat',r.tool,r.goal);field=r.field||'';render();if(r.file)toast('Reattach your original file before running.');return;
+ case 'edit':go('chat',r.tool,r.goal);
+  if(r.tool==='jobs'&&r.search){const {role,...prefs}=r.search;filters=prefs;goal=role}
+  field=r.field||'';render();if(r.file)toast('Reattach your original file before running.');return;
  case 'share':return handoff(r);
  case 'calendar':return eventFile(r);
  case 'googleEvent':return eventFile(r,true);
@@ -359,6 +428,7 @@ $('#veil').onclick=()=>document.body.classList.remove('open');
 document.addEventListener('input',({target:t})=>{
  if(t.id==='description'){description=t.value;if(draft){draft=answer=null;$('#review')?.remove();$('#reply')?.remove()}$('#builderStatus').textContent='';feedback=''}
  if(t.id==='queryValue'){const p=$('#review .answer');if(p)p.textContent=t.value.trim()===draft.query?draft.summary:'Try your new search to see the updated answer.';$('#reply')?.remove();answer=null}
+ if(t.dataset.job)filters[t.dataset.job]=t.dataset.job==='salary'?Number(t.value):t.value;
  if(t.id==='goal')goal=t.value;
  if(t.id==='field')field=t.value.trim();
  
@@ -367,6 +437,7 @@ document.addEventListener('input',({target:t})=>{
  if(t.id==='filter')t.parentNode.querySelector('#matches').innerHTML=matches(t.value)
 });
 document.addEventListener('change',({target:t})=>{
+ if(t.dataset.job)filters[t.dataset.job]=t.dataset.job==='salary'?Number(t.value):t.value;
  if(t.id==='file')attach(t.files[0]);
  if(t.id==='tool'){tool=t.value;notice='';render();$('#goal').focus()}
  if(t.id==='provider')provider=t.value;
@@ -415,8 +486,8 @@ function flow(steps,editable=false){
 }
 
 let description='',draft=null,answer=null,feedback='',building=false;
-const sourceLabels={jobs:['Job search','brief','Role or skill'],research:['Paper finder','globe','Research topic'],weather:['Weather report','sun','City'],github:['GitHub updates','branch','Public project']};
-const examples=['Find Python jobs','Weather in Jaipur','Papers on solar energy','Check GitHub Ash1971-sys/Sandtable'];
+const sourceLabels={jobs:['Job search','brief','Role, skill or city'],research:['Paper finder','globe','Research topic'],weather:['Weather report','sun','City'],github:['GitHub updates','branch','Public project']};
+const examples=['Find Python jobs in Jaipur','Weather in Jaipur','Papers on solar energy','Check GitHub Ash1971-sys/Sandtable'];
 function builderPage(){
  const saved=state.connectors||[],s=draft&&sourceLabels[draft.source];
  return Desk.banner('mcp-builder','MCP builder','Describe what you want to check. Save it as a tool you can use again.')+
@@ -430,7 +501,7 @@ function builderPage(){
  <div class="answer">${esc(draft.summary)}</div>
  <label>${esc(s[2])}<input id="queryValue" maxlength="180" value="${esc(draft.query)}"></label>
  <div class="row wrap">${button('testTool','Try it now','play','primary')}${button('saveTool','Save tool','plus')}${button('exportTool','Use in another app','external','plain')}</div>
- <small>Trying this tool shares your search with ${({jobs:'a public job board',github:'GitHub',research:'Crossref',weather:'Open-Meteo'})[draft.source]}. It uses no AI calls.</small></section>`:''}
+ <small>Trying this tool shares your search with ${({jobs:'job boards and public employer listings',github:'GitHub',research:'Crossref',weather:'Open-Meteo'})[draft.source]}. It uses no AI calls.</small></section>`:''}
  ${answer?`<section id="reply" class="result"><div class="eyebrow">Your answer</div><div class="answer">${esc(answer.answer)}</div>
  <div class="list">${answer.rows.map(row=>{
  const label=row.Title||row.Issue||row.Role,detail=[row.Company,row.Location,row.Year,row.Publisher].filter(Boolean).join(' · ');
@@ -485,7 +556,7 @@ async function draftWorkflow(){
   form.set('tool','chat');form.set('provider',provider);form.set('approval','yes');
   form.set('goal',`Return only a JSON object with a short "name" and an array "steps" of 1 to 5 objects.
 Each object has exactly "tool" and "goal". Allowed tools:
-jobs (goal is a single job search keyword sent to Remotive),
+jobs (include the exact requested role, city, work mode and experience, e.g. fresher Python jobs in Jaipur. Do not omit the location),
 research (goal is a short subject sent to Crossref),
 github (goal is an exact owner/repository explicitly supplied by user),
 chat (goal is an instruction to analyze or write using preceding results).

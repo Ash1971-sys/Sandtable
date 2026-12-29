@@ -55,3 +55,11 @@ Pause all writers including cron first. Run python migration.py backup /private/
 ## Browser checks
 
 With the local server running and Playwright for Node and Chromium installed, run node smoke.cjs. PORT defaults to 8000. This exercises the sample export, checkpoint recovery, drag and drop, inline edits, branching, 3D overview, model menu, guide progress, builder and responsive routes. The tests require no model key.
+
+## Job tracker
+
+Open /chat?tool=jobs. Enter a role or skill and a city, or type a request such as “Find Python jobs in Jaipur”. The City field is the most reliable way to search a location. Use Set filters with Gemini to convert a sentence into editable criteria after approval. This uses the existing server-side GEMINI_API_KEY and one shared call. The model receives the request text only. Review suggestions before searching. The attached résumé is processed on the server for word overlap, separate from external requests.
+
+Search checks location metadata and role terms against live public feeds. Active sources include the iCapital Greenhouse board, Accor via SmartRecruiters, DianApps, Phoenix, Remotive and Arbeitnow. Availability depends on the location and work mode. A city match can be one of several locations on a listing. Missing evidence for requested experience, salary or work mode excludes the listing. Source outages are reported, results are limited to 30, and availability can change. Links to LinkedIn and Indeed start separate searches.
+
+The optional India Adzuna feed requires both ADZUNA_APP_ID and ADZUNA_APP_KEY in the server environment. Leave both unset to use the public sources alone. Only disclosed salary minimums are used. Salary estimates and conditional offers do not qualify. Workflows, the MCP builder and scheduled checks use the same local matching logic without automatic model requests.

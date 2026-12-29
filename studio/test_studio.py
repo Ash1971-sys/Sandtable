@@ -92,7 +92,7 @@ def test_boundaries():
 
 
 @pytest.mark.parametrize(("prompt","source","query"), [
-    ("Find remote Python jobs", "jobs", "Python"),
+    ("Find remote Python jobs", "jobs", "remote Python"),
     ("Create an MCP that finds Python jobs for me", "jobs", "Python"),
     ("Show me Delhi weather", "weather", "Delhi"),
     ("Find solar energy papers", "research", "solar energy"),
@@ -160,3 +160,70 @@ def test_errors():
     assert c.get("/api/google/callback?code=x&state=y",follow_redirects=False).headers["location"]=="/login?failed=1"
     for path in ("about","docs","quickstart","planner.js","desk.js","v3.css"):
         assert c.get("/"+path).status_code == 200
+
+
+@pytest.mark.parametrize("query", [
+    "Jaipur", "Find jobs in Jaipur", "find job in jaipur in linkedin or any other platform",
+    "Python jobs in Jaipur, Rajasthan, India",
+])
+def test_city_must_match_listing(monkeypatch, query):
+    import jobs
+    def feed(*args):
+        for i, city in enumerate(["USA","Worldwide","India","Jaipura","IN - Jaipur",""]):
+            yield jobs.Posting("Python Developer","Jaipur Labs",city,"https://example.org/"+str(i),"Jobs","Jaipur")
+    monkeypatch.setattr(jobs,"sources",lambda p:{"Jobs":feed})
+    r=TestClient(app).post("/api/run",data={"tool":"jobs","goal":query}).json()
+    assert [row["Location"] for row in r["rows"]]==["IN - Jaipur"]
+    assert r["search"]["city"]=="Jaipur"
+    assert store.keys(store.quota())==[]
+
+
+def test_job_preferences(monkeypatch):
+    import jobs
+    def feed(role, p):
+        assert role=="Python" and p.city=="Jaipur"
+        for idx, (title, mode, pay) in enumerate([
+                ("Python Intern","On-site",400000),("Python Intern","On-site",0),
+                ("Python Intern","Remote",500000),("Senior Python","On-site",800000),
+                ("Java Intern","On-site",800000),("Python Intern","On-site",250000)]):
+            yield jobs.Posting(title,"ACME","Jaipur","https://example.org/"+str(idx),"Board","", "",mode,salary=pay)
+    monkeypatch.setattr(jobs,"sources",lambda p:{"Board":feed,"Duplicate":feed})
+    c=TestClient(app)
+    args={"tool":"jobs","goal":"Python","filters":'{"city":"Jaipur","level":"fresher","mode":"onsite","salary":300000}'}
+    res=c.post("/api/run",data=args,files={"file":("cv.txt",b"Python SQL")})
+    rows=res.json()["rows"]
+    assert len(rows)==1 and rows[0]["Matching words"]=="python"
+    assert c.post("/api/run",data=dict(args,goal="Python in Pune")).status_code==422
+    assert c.post("/api/run",data=dict(args,filters='{"salary":-1}')).status_code==422
+    assert c.post("/api/run",data=dict(args,filters="oops")).status_code==422
+
+
+def test_ai_job_preferences(monkeypatch):
+    c=TestClient(app)
+    query={"request":"Find fresher Python jobs in Jaipur"}
+    def mock(goal, context, provider):
+        assert provider=="Gemini" and context==query["request"]
+        return '{"city":"Jaipur","level":"fresher","role":"Python"}',provider
+    monkeypatch.setattr(engine,"ask",mock)
+    assert c.post("/api/jobs/interpret",json=query).status_code==403
+    approved=dict(query,approval=True)
+    assert c.post("/api/jobs/interpret",json=approved).json()["city"]=="Jaipur"
+    for text in ['{"city":"Mumbai"}','{"city":"Jaipur","url":"https://example.org"}',"invalid"]:
+        monkeypatch.setattr(engine,"ask",lambda *args:(text,"Gemini"))
+        assert c.post("/api/jobs/interpret",json=approved).status_code==422
+
+
+def test_job_failures_and_builder(monkeypatch):
+    import jobs
+    def unavailable(*args):
+        raise ValueError
+    def unrelated(*args):
+        return [jobs.Posting("SEO Specialist","Corp","Jaipur","https://example.com","Employer","Uses AI tools")]
+    c=TestClient(app)
+    req={"request":"Find AI/ML jobs in Jaipur"}
+    assert c.post("/api/builder/preview",json=req).json()["query"]=="AI/ML in Jaipur"
+    monkeypatch.setattr(jobs,"sources",lambda p:{"Missing":unavailable,"Employer":unrelated})
+    data=engine.run("jobs","AI/ML in Jaipur")
+    assert not data["rows"] and "Missing" in data["text"]
+    monkeypatch.setattr(jobs,"sources",lambda p:{"Missing":unavailable})
+    assert c.post("/api/run",data={"tool":"jobs","goal":"Jaipur"}).status_code==502

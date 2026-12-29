@@ -11,3 +11,4 @@ reportlab==5.2.0
 pillow==13.0.0
 defusedxml==0.7.1
 psycopg[binary]==3.3.11
+beautifulsoup4==4.15.0
