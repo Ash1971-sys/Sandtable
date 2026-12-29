@@ -1,4 +1,32 @@
-# SANDTABLE
+# Sandtable Studio
+
+[Open the live workspace](https://sandtable-one.vercel.app/) · [Studio source and setup](studio/) · [Build a workflow](https://sandtable-one.vercel.app/workflows)
+
+This is Ashmit Rana’s personal edition of Sandtable. The deployed app lives in **studio/**. It uses FastAPI, Gemini, private Vercel Blob storage and a responsive browser workspace. The original AgentOS code and project history are preserved below.
+
+### Try it in a minute
+
+1. Open the workspace and select **Clean a spreadsheet**. Load the sample tracker and run it to remove a duplicate application.
+2. Ask Gemini to suggest a next step for each remaining job. Review the request before sending it.
+3. Download the cleaned tracker as Excel or save the response as a PDF.
+
+Guests can search public jobs, inspect GitHub issues, look up papers and export files without spending AI calls. Everyone shares 12 model attempts per UTC day. Accounts add private sync and one daily public-data check.
+
+### Running the personal edition
+
+Use Python 3.12. Run the following commands in a virtual environment.
+
+```sh
+cd studio
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --reload
+```
+
+See [Studio setup and limitations](studio/README.md) for deployment, testing, file limits and optional model configuration. The rest of this document describes the original project and its separate deployment architecture.
+
+---
+
+# Original Sandtable project
 
 SANDTABLE (formerly AgentOS) turns a goal into a graph of tasks. The planner identifies dependencies, the orchestrator schedules ready tasks and MCP connectors give agents access to tools. The run timeline records what happened at each step.
 
