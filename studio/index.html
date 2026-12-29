@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandtable · Workspace</title>
+<meta name="description" content="Research, organize files and automate repeat work in Sandtable.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/studio.css">
+<script defer src="/studio.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to workspace</a>
+<div id="veil"></div>
+<aside id="side">
+<a class="brand" href="/"><img src="/icon.svg" width="34" height="34" alt="">Sandtable</a>
+<button class="primary new" data-do="new"><i data-icon="plus"></i>New task <kbd>⌘ K</kbd></button>
+<nav id="nav" aria-label="Workspace"></nav>
+<div class="railfoot">
+<button data-do="usage" id="usage"></button>
+<button id="identity" data-do="account"></button>
+</div>
+</aside>
+<div id="shell">
+<header class="top"><button class="square" id="hamburger" data-do="menu" aria-label="Menu"><i data-icon="menu"></i></button>
+<div class="crumb"><i data-icon="layers"></i> Workspace <i data-icon="right"></i> <strong id="section">Home</strong></div>
+<div class="topRight">
+<button class="searchBtn" data-do="search"><i data-icon="search"></i><span>Search</span><kbd>/</kbd></button>
+<button class="square" data-do="theme" id="theme" aria-label="Toggle color theme"><i data-icon="moon"></i></button>
+<button class="square" data-do="help" aria-label="Help"><i data-icon="help"></i></button>
+</div></header>
+<main id="main" tabindex="-1"></main>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+<div id="toast" role="status"></div>
+<noscript>Enable JavaScript to use the Sandtable workspace.</noscript>
+</body>
+</html>
