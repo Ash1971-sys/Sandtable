@@ -119,7 +119,7 @@ const info={
  clean:'Paste CSV or upload a CSV, TSV, XLSX or JSON table. Leave the key blank to compare entire rows.',
  chat:'Ask a question or add a file up to 3 MB. You can review what goes to the model before running.'
 };
-let workflowName='',pending=null,progress='';
+let workflowName='',pending=null,progress='',brief='';
 function result(r){
  const cols=Object.keys(r.rows[0]||{});
  const cell=v=>/^https:\/\/[^\s]+$/i.test(v)?`<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">Open ${icon('external')}</a>`:esc(v);
@@ -142,7 +142,8 @@ function matches(q){
 }
 function workflows(){
  return heading('Workflows','Run steps in order. AI steps can use results from earlier steps. Drag steps or use the arrows to reorder them.')+
- `<div class="block fields stack"><label>Workflow name<input maxlength="80" id="workflowName" placeholder="Weekly research digest" value="${esc(workflowName)}"></label>
+ `<section class="block fields stack"><h3>Draft a workflow with AI</h3><label>What should the workflow accomplish?<textarea id="brief" maxlength="2500" placeholder="Find Python jobs, then summarize the skills to prepare for an interview.">${esc(brief)}</textarea></label><div class="row wrap">${button('draft','Draft steps','spark','primary')}<small>Review and edit the steps before they run.</small></div></section>
+ <div class="block fields stack"><label>Workflow name<input maxlength="80" id="workflowName" placeholder="Weekly research digest" value="${esc(workflowName)}"></label>
  <div>${chain.map((x,i)=>`<div draggable="true" data-step="${i}" class="step row">${tile(x.tool)}<b>${i+1}. ${tools[x.tool][0]}</b>${square('up','up','Move up',i)}${square('down','down','Move down',i)}${square('remove','trash','Remove step',i)}<textarea aria-label="Step ${i+1}" data-index="${i}" maxlength="12000" placeholder="${tools[x.tool][4]}">${esc(x.goal)}</textarea></div>`).join('')||'<p>Add a tool or start with the example workflow.</p>'}</div>
  <div class="row wrap"><select id="addTool" aria-label="Choose step">${choices('research')}</select>${button('add','Add step','plus')}${button('preset','Load example','spark','plain')}</div>
  <div class="row wrap">${button('runChain','Run workflow','play','primary')}${button('saveChain','Save workflow','check')}${button('reset','Clear','','plain')}</div></div>
@@ -313,6 +314,12 @@ async function action(el){
  case 'execute':return plan();
  case 'cancel':return busy?.abort();
  case 'approve':modal.close();return execute(pending);
+ case 'draft':
+  if(!brief.trim())throw Error('Describe your workflow first.');
+  if(!account.providers.length)throw Error('No AI provider available. Build your steps manually below.');
+  if(account.used>=account.limit)return usage();
+  return show('Draft steps with AI?',`<div class="stack"><p>Share the workflow description above with ${esc(provider==='Auto'?account.providers.slice(0,2).join(' or '):provider)}. This uses one AI call per provider attempt. No tools run until you review and run the workflow.</p>${chain.length?'<p>A successful draft will replace the steps in the editor. Saved workflows stay unchanged.</p>':''}<div class="row">${button('draftApproved','Create draft','spark','primary')}${button('close','Cancel')}</div></div>`);
+ case 'draftApproved':modal.close();return draftWorkflow();
  case 'copy':await navigator.clipboard.writeText(r.text+(r.rows.length?'\n'+JSON.stringify(r.rows,null,2):''));return toast('Copied result');
  case 'edit':go('chat',r.tool,r.goal);field=r.field||'';render();if(r.file)toast('Reattach your original file before running.');return;
  case 'share':return handoff(r);
@@ -349,6 +356,7 @@ document.addEventListener('input',({target:t})=>{
  if(t.id==='goal')goal=t.value;
  if(t.id==='field')field=t.value.trim();
  if(t.id==='workflowName')workflowName=t.value;
+ if(t.id==='brief')brief=t.value;
  if(t.dataset.index!==undefined)chain[t.dataset.index].goal=t.value;
  if(t.id==='filter')t.parentNode.querySelector('#matches').innerHTML=matches(t.value)
 });
@@ -393,3 +401,36 @@ try{document.documentElement.classList.toggle('dark',localStorage.getItem('studi
 if(!navigator.platform.includes('Mac'))$('.new kbd').textContent='Ctrl K';
 main.innerHTML='<div class="row"><span class="spinner"></span> Opening workspace…</div>';
 loadAccount().catch(()=>{account.name=null;toast('Sync unavailable. Using this browser for guest tasks.')}).finally(route);
+
+async function draftWorkflow(){
+ const controller=new AbortController();busy=controller;progress='Drafting steps for review';render();
+ try{
+  const form=new FormData();
+  form.set('tool','chat');form.set('provider',provider);form.set('approval','yes');
+  form.set('goal',`Return only a JSON object with a short "name" and an array "steps" of 1 to 5 objects.
+Each object has exactly "tool" and "goal". Allowed tools:
+jobs (goal is a single job search keyword sent to Remotive),
+research (goal is a short subject sent to Crossref),
+github (goal is an exact owner/repository explicitly supplied by user),
+chat (goal is an instruction to analyze or write using preceding results).
+Data tools only accept literal queries. They cannot use outputs of previous steps. Finish with one chat step when the user needs analysis.
+Never include private data in a public query, invent a repository name, or claim access to email, calendars or other tools.
+A request to send or post something must be a draft for user review.
+Design a workflow for this request:
+${brief}`);
+  const data=await api('run',form,controller.signal);
+  const obj=JSON.parse(data.text.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+  if(!Array.isArray(obj.steps)||!obj.steps.length||obj.steps.length>5)throw Error('Invalid draft');
+  const steps=obj.steps.map(({tool,goal})=>{
+   if(!['jobs','research','github','chat'].includes(tool)||typeof goal!=='string'||!goal.trim()||goal.length>(tool==='chat'?3000:200))throw Error('Invalid draft');
+   return {tool,goal:goal.trim()}
+  });
+  workflowName=String(obj.name||'New workflow').slice(0,80);chain=steps;
+  toast('Draft ready. Check each query before sharing it with a public source.')
+ }catch(e){
+  toast(e.name==='AbortError'?'Stopped waiting.':e instanceof SyntaxError||e instanceof TypeError||e.message==='Invalid draft'?'Could not use this draft. Try a shorter request or add steps manually.':e.message)
+ }finally{
+  busy=null;render();$('#workflowName')?.scrollIntoView({block:'center'});
+  api('session').then(next=>{if(account.name===next.name){account=next;rail()}}).catch(()=>{})
+ }
+}
